@@ -14,7 +14,7 @@
     "lint:fix": "eslint src/ --ext .vue,.ts,.tsx --fix"
   },
   "dependencies": {
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.1",
     "echarts": "^6.1.0",
     "lucide-vue-next": "^1.0.0",
     "markdown-it": "^14.3.3",
