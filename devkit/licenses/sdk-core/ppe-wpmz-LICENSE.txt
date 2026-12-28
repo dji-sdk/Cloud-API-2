@@ -1,0 +1,909 @@
+# PPE / WPMZ 组件许可证声明
+
+本目录包含 DJI 专有组件（PPE 与 WPMZ）、第三方开源组件及其运行时间接依赖。
+以下逐项列出各组件的许可证信息，供合规审查使用。
+
+--------------------------------------------------------------------------------
+
+## 1. DJI 专有组件
+
+以下组件为 DJI 专有软件，以二进制形式随 SDK 分发，不适用开源许可证。
+DJI 保留所有权利。未经 DJI 书面许可，不得反编译、反汇编或逆向工程。
+
+    libPPAL.so              DJI 专有
+    libwpmz_core.so         DJI 专有
+    wpmz_convert            DJI 专有（命令行工具）
+
+注意：上述专有二进制中包含以静态方式链接的第三方开源代码，
+其许可证信息详见第 2 节中"静态编入专有二进制的开源组件"部分。
+
+--------------------------------------------------------------------------------
+
+## 2. 第三方开源组件（直接依赖）
+
+### 2.1 独立分发的开源组件
+
+### octomap / octomath — BSD-3-Clause
+
+Copyright (c) 2009-2014, K.M. Wurm and A. Hornung, University of Freiburg
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of the University of Freiburg nor the names of its
+      contributors may be used to endorse or promote products derived from
+      this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+Source: https://github.com/OctoMap/octomap
+
+### miniz 3.0.0 — Public Domain (Unlicense)
+
+miniz.c and miniz.h are public domain. See the "unlicense" statement at the
+end of third_party/ppe/third_party/miniz/miniz.h.
+
+Source: https://github.com/richgel999/miniz
+
+### 2.2 静态编入专有二进制的开源组件
+
+以下开源组件以源码形式编译进 libPPAL.so / libwpmz_core.so / wpmz_convert，
+不以独立 .so 文件形式存在，但其许可证条款仍然适用。
+
+各条目标注所属二进制：[PPE] = libPPAL.so，[WPMZ] = libwpmz_core.so / wpmz_convert，
+[共用] = 两者均使用。
+
+#### PoissonRecon — BSD-3-Clause [PPE]
+
+Copyright (c) 2006, Michael Kazhdan and Matthew Bolitho,
+Johns Hopkins University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of the Johns Hopkins University nor the names of
+      its contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+Source: https://github.com/mkazhdan/PoissonRecon
+
+#### happly v2 — MIT [PPE]
+
+Copyright (c) 2018 Nick Sharp
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Source: https://github.com/nmwsharp/happly
+
+#### json11 — MIT [共用]
+
+Copyright (c) 2013 Dropbox, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Source: https://github.com/dropbox/json11
+
+#### djiprotobuf（Protocol Buffers 派生）— BSD-3-Clause [共用]
+
+Copyright 2008 Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of Google Inc. nor the names of its contributors
+      may be used to endorse or promote products derived from this
+      software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+Source: https://github.com/protocolbuffers/protobuf
+DJI modification: 基于 Protocol Buffers 的内部定制版本（命名空间 dji::protobuf）。
+仅 Android 的 dji_wpmz_converter 使用 .pb.cc 运行时。
+
+#### Expat 2.6.2 — MIT [WPMZ]
+
+XML 解析器，为 libkml 的底层依赖。
+位置：WPMZ-symbol/dji-wpmz/src/wpmz_core/kml/base/expat/
+
+Copyright (c) 1998-2000 Thai Open Source Software Center Ltd and Clark Cooper
+Copyright (c) 2001-2022 Expat maintainers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Source: https://github.com/libexpat/libexpat
+
+#### Google libkml（裁剪版）1.3.x — BSD-3-Clause [WPMZ]
+
+KML DOM、解析、序列化、XSD、regionator，WPMZ 的 KML 处理骨架。
+位置：src/wpmz_core/kml/（dom / engine / convenience / regionator / xsd / base，
+约 700 个文件）
+
+Copyright 2008, Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of Google Inc. nor the names of its contributors
+      may be used to endorse or promote products derived from this
+      software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+Source: https://github.com/libkml/libkml
+DJI modification: 裁剪后的 libkml 源码，仅保留 dom / engine / regionator 等
+WPMZ 所需模块。升级时需用上游 libkml 的对应模块替换。
+
+#### zlib 1.2.3.1 — zlib License [WPMZ]
+
+deflate / inflate、CRC32，用于 KMZ 压缩。
+位置：kml/base/*.c
+
+Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
+
+This software is provided 'as-is', without any express or implied warranty.
+In no event will the authors be held liable for any damages arising from the
+use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must not
+     claim that you wrote the original software. If you use this software
+     in a product, an acknowledgment in the product documentation would be
+     appreciated but is not required.
+  2. Altered source versions must be plainly marked as such, and must not
+     be misrepresented as being the original software.
+  3. This notice may not be removed or altered from any source distribution.
+
+Source: https://www.zlib.net/
+
+#### Minizip 1.01e — zlib License [WPMZ]
+
+ZIP 读写，用于 KMZ 打包与解包。
+位置：kml/base/contrib/minizip/
+
+Copyright (C) 1998-2010 Gilles Vollant
+(minizip) https://www.winimage.com/zLibDll/minizip.html
+
+Same license as zlib (see above).
+
+Source: https://www.zlib.net/ (contrib/minizip)
+
+#### uriparser 0.7.5 — BSD-3-Clause [WPMZ]
+
+URI 解析（KML href 处理）。
+位置：kml/base/uriparser/
+
+Copyright (c) 2007, Weijia Song <songweijia@gmail.com>
+Copyright (c) 2007, Sebastian Pipping <sebastian@pipping.org>
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of the <organization> nor the names of its
+      contributors may be used to endorse or promote products derived from
+      this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+Source: https://uriparser.github.io/
+
+#### Boost 1.70.0（仅 header-only 子集）— BSL-1.0 [WPMZ]
+
+smart_ptr / config / type_traits / core / intrusive_ptr，为 libkml 提供智能指针
+与类型萃取。
+位置：kml/base/boost/include/
+
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization
+obtaining a copy of the software and accompanying documentation covered by
+this license (the "Software") to use, reproduce, display, distribute,
+execute, and transmit the Software, and to prepare derivative works of the
+Software, and to permit third-parties to whom the Software is furnished to
+do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including
+the above license grant, this restriction and the following disclaimer,
+must be included in all copies of the Software, in whole or in part, and
+all derivative works of the Software, unless such copies or derivative
+works are solely in the form of machine-executable object code generated by
+a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+Source: https://www.boost.org/
+
+#### RapidJSON 1.1.0 — MIT [WPMZ]
+
+JSON 解析 / 序列化。
+位置：third_party/rapidjson/
+
+Copyright (C) 2015 THL A29 Limited, a Tencent company, and Milo Yip.
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Source: https://github.com/Tencent/rapidjson
+
+#### Eigen 3.3.9 — MPL-2.0 [WPMZ，条件编译]
+
+轨迹规划模块 fstrajLite 的线性代数运算。
+仅在 -DUSE_FSTRAJ=ON 时参与编译。
+位置：fstrajLite/external/Eigen/
+
+Copyright (c) Eigen contributors.
+
+Mozilla Public License Version 2.0
+全文见: https://www.mozilla.org/en-US/MPL/2.0/
+
+注意：Eigen 采用 MPL-2.0 许可证。当以静态链接方式分发时，需按规定
+履行 MPL-2.0 声明义务（包括标注使用了 Eigen 及其许可证信息）。
+MPL-2.0 允许将 Eigen 代码与专有代码混合编译为同一二进制，但 Eigen
+自身的源文件仍受 MPL-2.0 约束，若用户请求须提供对应源码。
+
+Source: https://eigen.tuxfamily.org/
+
+#### Catch2 2.13.10 — BSL-1.0 [仅测试，不进入分发产物]
+
+C++ 单元测试框架，仅用于 wpmz_test，不编译进分发的二进制产物。
+位置：src/wpmz_test/catch.hpp
+
+Boost Software License - Version 1.0（同上 Boost 条目）。
+
+Source: https://github.com/catchorg/Catch2
+
+--------------------------------------------------------------------------------
+
+## 3. deps/ 间接依赖（运行时依赖闭包）
+
+deps/ 目录下的共享库为 PPE 运行时的间接依赖闭包。
+各库以动态链接方式使用，保留原上游许可证。按许可证类别分组如下。
+
+### 3.1 Apache-2.0
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libarmadillo.so.9           Armadillo       https://arma.sourceforge.net/
+    libopencv_core.so.4.3       OpenCV          https://github.com/opencv/opencv
+    libopencv_imgproc.so.4.3    OpenCV          https://github.com/opencv/opencv
+    libxerces-c-3.2.so          Xerces-C++      https://github.com/apache/xerces-c
+
+### 3.2 MIT / MIT-style
+
+    库文件                      项目            许可证细分          上游地址
+    ────────────────────────    ────────────    ────────────────    ──────────────────────────────────────
+    libbrotlicommon.so.1        Brotli          MIT                 https://github.com/google/brotli
+    libbrotlidec.so.1           Brotli          MIT                 https://github.com/google/brotli
+    libcurl-gnutls.so.4         cURL            curl License (MIT)  https://curl.se/
+    libexpat.so.1               Expat           MIT                 https://github.com/libexpat/libexpat
+    libffi.so.7                 libffi          MIT                 https://github.com/libffi/libffi
+    libfontconfig.so.1          Fontconfig      MIT (historical)    https://www.freedesktop.org/wiki/Software/fontconfig/
+    libfyba.so.0                FYBA            MIT                 https://github.com/kartverket/fyba
+    libfygm.so.0                FYBA            MIT                 https://github.com/kartverket/fyba
+    libfyut.so.0                FYBA            MIT                 https://github.com/kartverket/fyba
+    libgdal.so.26               GDAL            MIT/X               https://gdal.org/
+    libgif.so.7                 giflib          MIT                 https://giflib.sourceforge.net/
+    libjson-c.so.4              json-c          MIT                 https://github.com/json-c/json-c
+    liblcms2.so.2               Little CMS 2    MIT                 https://www.littlecms.com/
+    libnghttp2.so.14            nghttp2         MIT                 https://nghttp2.org/
+    libproj.so.15               PROJ            MIT                 https://proj.org/
+    libpsl.so.5                 libpsl          MIT                 https://github.com/rockdaboot/libpsl
+    libxml2.so.2                libxml2         MIT                 https://gitlab.gnome.org/GNOME/libxml2
+
+### 3.3 BSD-3-Clause
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libCharLS.so.2              CharLS          https://github.com/team-charls/charls
+    libarpack.so.2              ARPACK-NG       https://github.com/opencollab/arpack-ng
+    libblas.so.3                BLAS (ref.)     https://www.netlib.org/blas/
+    libkmlbase.so.1             libkml          https://github.com/libkml/libkml
+    libkmldom.so.1              libkml          https://github.com/libkml/libkml
+    libkmlengine.so.1           libkml          https://github.com/libkml/libkml
+    liblapack.so.3              LAPACK          https://www.netlib.org/lapack/
+    libnetcdf.so.15             NetCDF          https://www.unidata.ucar.edu/software/netcdf/
+    libp11-kit.so.0             p11-kit         https://p11-glue.github.io/p11-glue/p11-kit.html
+    libpcre.so.3                PCRE            https://www.pcre.org/
+    libsuperlu.so.5             SuperLU         https://portal.nersc.gov/project/sparse/superlu/
+    liburiparser.so.1           uriparser       https://uriparser.github.io/
+    libuuid.so.1                util-linux      https://github.com/util-linux/util-linux
+    libwebp.so.6                WebP            https://chromium.googlesource.com/webm/libwebp/
+    libzstd.so.1                Zstandard       https://github.com/facebook/zstd
+
+### 3.4 BSD-2-Clause
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libaec.so.0                 libaec          https://gitlab.dkrz.de/k202009/libaec
+    libsz.so.2                  libaec (szip)   https://gitlab.dkrz.de/k202009/libaec
+    libopenjp2.so.7             OpenJPEG        https://www.openjpeg.org/
+
+### 3.5 Heimdal Kerberos — BSD-3-Clause
+
+    Copyright (c) 1997-2022 Kungliga Tekniska Högskolan (Royal Institute of
+    Technology, Stockholm, Sweden). All rights reserved.
+
+    库文件                      组件            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libasn1.so.8                Heimdal ASN.1   https://github.com/heimdal/heimdal
+    libgssapi.so.3              Heimdal GSSAPI  https://github.com/heimdal/heimdal
+    libhcrypto.so.4             Heimdal Crypto  https://github.com/heimdal/heimdal
+    libheimbase.so.1            Heimdal Base    https://github.com/heimdal/heimdal
+    libheimntlm.so.0            Heimdal NTLM    https://github.com/heimdal/heimdal
+    libhx509.so.5               Heimdal X.509   https://github.com/heimdal/heimdal
+    libkrb5.so.26               Heimdal Krb5    https://github.com/heimdal/heimdal
+    libroken.so.18              Heimdal roken   https://github.com/heimdal/heimdal
+    libwind.so.0                Heimdal wind    https://github.com/heimdal/heimdal
+
+### 3.6 MIT Kerberos — MIT License
+
+    Copyright (C) 1985-2022 by the Massachusetts Institute of Technology.
+
+    库文件                      组件            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libcom_err.so.2             com_err         https://web.mit.edu/kerberos/
+    libgssapi_krb5.so.2         GSSAPI          https://web.mit.edu/kerberos/
+    libk5crypto.so.3            k5crypto        https://web.mit.edu/kerberos/
+    libkrb5.so.3                Kerberos 5      https://web.mit.edu/kerberos/
+    libkrb5support.so.0         krb5support     https://web.mit.edu/kerberos/
+
+### 3.7 HDF4 / HDF5 — BSD-style (HDF Group)
+
+    Copyright (c) 2006-2022, The HDF Group.
+    Copyright (c) 1998-2006, The Board of Trustees of the University of Illinois.
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libdfalt.so.0               HDF4            https://www.hdfgroup.org/
+    libmfhdfalt.so.0            HDF4            https://www.hdfgroup.org/
+    libhdf5_serial.so.103       HDF5            https://www.hdfgroup.org/
+    libhdf5_serial_hl.so.100    HDF5 HL         https://www.hdfgroup.org/
+
+### 3.8 zlib License / libpng License
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libz.so.1                   zlib            https://www.zlib.net/
+    libminizip.so.1             minizip         https://www.zlib.net/
+    libpng16.so.16              libpng          https://www.libpng.org/
+
+### 3.9 OpenSSL License (OpenSSL/SSLeay dual license)
+
+    Copyright (c) 1998-2019 The OpenSSL Project.
+    Copyright (c) 1995-1998 Eric Young (eay@cryptsoft.com).
+
+    本 SDK 分发的 OpenSSL 为 1.1.x 系列，适用 OpenSSL License 与
+    Original SSLeay License 的双许可证。自 OpenSSL 3.0 起改用 Apache-2.0。
+
+    库文件                      上游地址
+    ────────────────────────    ──────────────────────────────────────
+    libcrypto.so.1.1            https://www.openssl.org/
+    libssl.so.1.1               https://www.openssl.org/
+
+### 3.10 MPL-2.0 (Mozilla Public License 2.0)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libnspr4.so                 NSPR            https://hg.mozilla.org/projects/nspr
+    libnss3.so                  NSS             https://hg.mozilla.org/projects/nss
+    libnssutil3.so              NSS             https://hg.mozilla.org/projects/nss
+    libplc4.so                  NSPR            https://hg.mozilla.org/projects/nspr
+    libplds4.so                 NSPR            https://hg.mozilla.org/projects/nspr
+    libsmime3.so                NSS             https://hg.mozilla.org/projects/nss
+
+    注意：MPL-2.0 允许二进制再分发，且与 Apache-2.0 兼容。
+
+### 3.11 LGPL-2.1 / LGPL-2.1+
+
+    以下库均以动态链接方式使用，符合 LGPL 的"库链接"例外条款。
+    终端用户有权通过替换这些共享库来行使 LGPL 授予的自由。
+
+    库文件                      项目            许可证          上游地址
+    ────────────────────────    ────────────    ──────────────  ──────────────────────────────────────
+    libgeos-3.8.0.so            GEOS            LGPL-2.1        https://github.com/libgeos/geos
+    libgeos_c.so.1              GEOS            LGPL-2.1        https://github.com/libgeos/geos
+    libcrypt.so.1               libxcrypt       LGPL-2.1+       https://github.com/besser82/libxcrypt
+    libdap.so.25                OPeNDAP         LGPL-2.1+       https://www.opendap.org/
+    libdapclient.so.6           OPeNDAP         LGPL-2.1+       https://www.opendap.org/
+    libgnutls.so.30             GnuTLS          LGPL-2.1+       https://www.gnutls.org/
+    libkeyutils.so.1            keyutils        LGPL-2.1+       https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git/
+    libltdl.so.7                Libtool         LGPL-2.1+       https://www.gnu.org/software/libtool/
+    libodbc.so.2                unixODBC        LGPL-2.1+       https://www.unixodbc.org/
+    libodbcinst.so.2            unixODBC        LGPL-2.1+       https://www.unixodbc.org/
+    librtmp.so.1                librtmp         LGPL-2.1+       https://rtmpdump.mber.com/
+    libssh.so.4                 libssh          LGPL-2.1+       https://www.libssh.org/
+    libtasn1.so.6               GNU Libtasn1    LGPL-2.1+       https://www.gnu.org/software/libtasn1/
+    libquadmath.so.0            GCC             LGPL-2.1+       https://gcc.gnu.org/
+
+### 3.12 LGPL-3.0+ (或 GPL-2.0+ 双许可)
+
+    以下库以动态链接方式使用，符合 LGPL 要求。
+
+    库文件                      项目            许可证              上游地址
+    ────────────────────────    ────────────    ──────────────────  ──────────────────────────────────────
+    libgmp.so.10                GMP             LGPL-3.0+/GPL-2.0+ https://gmplib.org/
+    libhogweed.so.5             Nettle          LGPL-3.0+/GPL-2.0+ https://www.lysator.liu.se/~nisse/nettle/
+    libnettle.so.7              Nettle          LGPL-3.0+/GPL-2.0+ https://www.lysator.liu.se/~nisse/nettle/
+    libidn2.so.0                GNU Libidn2     LGPL-3.0+/GPL-2.0+ https://www.gnu.org/software/libidn/
+    libunistring.so.2           GNU libunistring LGPL-3.0+/GPL-2.0+ https://www.gnu.org/software/libunistring/
+
+### 3.13 GPL-2.0 / GPL-2.0+ / GPL-3.0
+
+    ⚠ 以下库为 GPL 许可。本 SDK 通过动态链接使用这些库。
+    分发者应注意 GPL 对衍生作品的要求，并确保合规。
+
+    库文件                      项目            许可证              上游地址
+    ────────────────────────    ────────────    ──────────────────  ──────────────────────────────────────
+    libjbig.so.0                JBIG-KIT        GPL-2.0+            https://www.cl.cam.ac.uk/~mgk25/jbigkit/
+    libpoppler.so.97            Poppler         GPL-2.0 / GPL-3.0   https://poppler.freedesktop.org/
+    libmysqlclient.so.21        MySQL           GPL-2.0 ¹           https://dev.mysql.com/
+
+    ¹ MySQL Client Library 采用 GPL-2.0，同时提供 FOSS License Exception，
+      允许在 Apache-2.0、BSD、MIT 等特定开源许可证下的软件中链接使用。
+      详见: https://www.mysql.com/about/legal/licensing/foss-exception/
+
+### 3.14 GPL-3.0+ with GCC Runtime Library Exception
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libgfortran.so.5            GCC Fortran     https://gcc.gnu.org/
+
+    GCC Runtime Library Exception (GCC RLE) 允许将该运行时库与非 GPL
+    程序链接，前提是编译过程使用了合格编译器（Eligible Compilation Process）。
+    详见: https://www.gnu.org/licenses/gcc-exception-3.1.html
+
+### 3.15 Triple License: MPL-1.1 / LGPL-2.1+ / GPL-2.0+
+
+    以下库提供三种许可证可选，使用方可选择其中任一许可证。
+    本 SDK 以 MPL-1.1 条款使用这些库。
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libfreexl.so.1              FreeXL          https://www.gaia-gis.it/fossil/freexl/
+    libspatialite.so.7          SpatiaLite      https://www.gaia-gis.it/fossil/libspatialite/
+
+### 3.16 GPL-2.0+ 或 LGPL-2.0+（可选）
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libepsilon.so.1             EPSILON         https://sourceforge.net/projects/epsilon-project/
+
+    EPSILON 提供 GPL-2.0+ 和 LGPL-2.0+ 双许可可选。
+    本 SDK 以 LGPL-2.0+ 条款使用此库。
+
+### 3.17 FreeType License (FTL) / GPL-2.0+（可选）
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libfreetype.so.6            FreeType        https://www.freetype.org/
+
+    FreeType 提供 FTL (类 BSD 许可) 和 GPL-2.0+ 双许可可选。
+    FTL 全文见: https://www.freetype.org/license.html
+
+### 3.18 OpenLDAP Public License 2.8
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    liblber-2.4.so.2            OpenLDAP        https://www.openldap.org/
+    libldap_r-2.4.so.2         OpenLDAP        https://www.openldap.org/
+
+    OpenLDAP Public License 为 BSD 风格的宽松许可证，允许自由分发。
+    全文见: https://www.openldap.org/software/release/license.html
+
+### 3.19 ICU License (Unicode License)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libicudata.so.66            ICU             https://icu.unicode.org/
+    libicuuc.so.66              ICU             https://icu.unicode.org/
+
+    ICU License 为宽松许可证，与 MIT 类似。
+    全文见: https://github.com/unicode-org/icu/blob/main/LICENSE
+
+### 3.20 IJG License (Independent JPEG Group)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libjpeg.so.8                libjpeg         https://www.ijg.org/
+
+    IJG License 为宽松许可证，允许自由使用和分发。
+
+### 3.21 libtiff License (BSD-like)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libtiff.so.5                LibTIFF         https://libtiff.gitlab.io/libtiff/
+
+### 3.22 bzip2 License (BSD-like)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libbz2.so.1.0               bzip2           https://sourceware.org/bzip2/
+
+### 3.23 PostgreSQL License (MIT-like)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libpq.so.5                  PostgreSQL      https://www.postgresql.org/
+
+### 3.24 BSD-4-Clause (CMU)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libsasl2.so.2               Cyrus SASL      https://www.cyrusimap.org/sasl/
+
+    Cyrus SASL 使用 CMU 四条款 BSD 许可证。
+    注意其第四条款要求在包含此软件的衍生作品中致谢 Carnegie Mellon University。
+
+### 3.25 NASA (CFITSIO — 宽松许可)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libcfitsio.so.8             CFITSIO         https://heasarc.gsfc.nasa.gov/fitsio/
+
+    CFITSIO 为 NASA/GSFC 开发的 FITS 文件 I/O 库，采用宽松许可证，
+    允许自由使用、复制、修改和分发，不收取任何费用。
+    根据 U.S. Code Title 17，美国政府作品不主张版权。
+
+### 3.26 GeoTIFF License (MIT / Public Domain)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libgeotiff.so.5             libgeotiff      https://github.com/OSGeo/libgeotiff
+
+### 3.27 Qhull License (自定义宽松许可)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libqhull.so.7               Qhull           http://www.qhull.org/
+
+    Qhull 使用自定义宽松许可证（非 SPDX 标准标识符），允许自由复制、
+    修改和再分发，但要求保留版权声明、随附许可证文本、标注修改记录，
+    并声明可从 www.qhull.org 获取原始源码。
+    全文见: http://www.qhull.org/COPYING.txt
+
+### 3.28 OGDI License (自定义宽松许可 / MIT-like)
+
+    库文件                      项目            上游地址
+    ────────────────────────    ────────────    ──────────────────────────────────────
+    libogdi.so.4.1              OGDI            https://github.com/libogdi/ogdi
+
+    OGDI 由多个宽松许可证覆盖（L.A.S. Inc. License、Canadian Crown License、
+    3i License 等），均为 MIT 风格，允许自由使用、修改和分发。
+
+### 3.29 Public Domain / LGPL-2.1+
+
+    库文件                      项目            许可证说明              上游地址
+    ────────────────────────    ────────────    ──────────────────────  ──────────────────────────────────────
+    liblzma.so.5                XZ Utils        Public Domain (核心)    https://tukaani.org/xz/
+    libsqlite3.so.0             SQLite          Public Domain           https://www.sqlite.org/
+
+--------------------------------------------------------------------------------
+
+## 4. 许可证合规注意事项
+
+### 4.1 动态链接声明
+
+本 SDK 对所有 LGPL 和 GPL 许可的库均采用**动态链接**方式使用。
+终端用户可通过替换 deps/ 目录中对应的 .so 文件来行使 LGPL/GPL
+所授予的"链接自由"权利。本 SDK 不以静态方式将 LGPL/GPL 代码嵌入
+DJI 专有组件中。
+
+### 4.2 GPL 组件风险提示
+
+以下 deps/ 库采用 GPL 许可证：
+
+  - libjbig.so.0         GPL-2.0+      (JBIG-KIT)
+  - libpoppler.so.97     GPL-2.0/3.0   (Poppler)
+  - libmysqlclient.so.21 GPL-2.0       (MySQL，含 FOSS Exception)
+
+GPL 对"衍生作品"有严格的 copyleft 要求。以动态链接方式使用上述
+GPL 库是否构成"衍生作品"，存在法律争议。建议在正式发布前咨询法务
+确认合规策略。MySQL 的 FOSS License Exception 允许特定开源许可证
+下的程序链接 libmysqlclient，详见:
+https://www.mysql.com/about/legal/licensing/foss-exception/
+
+### 4.3 OpenSSL 特殊条款
+
+OpenSSL 1.1.x 的 SSLeay License 包含广告条款（要求在包含该软件的
+广告材料中致谢）。如果本 SDK 的宣传材料中提及了加密功能，应包含
+如下致谢：
+
+    "This product includes software developed by the OpenSSL Project
+     for use in the OpenSSL Toolkit. (http://www.openssl.org/)"
+
+### 4.4 BSD-4-Clause (Cyrus SASL)
+
+Cyrus SASL 的第四条款要求：使用本软件功能或衍生作品的材料中须包含
+如下致谢：
+
+    "This product includes software developed by Computing Services
+     at Carnegie Mellon University (http://www.cmu.edu/computing/)."
+
+### 4.5 Eigen MPL-2.0 静态链接声明（WPMZ）
+
+Eigen 3.3.9 以源码形式静态编译进 libwpmz_core.so（仅 -DUSE_FSTRAJ=ON
+构建配置）。MPL-2.0 允许将受许可文件与专有代码混合编译为同一二进制，
+但对 Eigen 自身的源文件（Covered Software）仍保留 copyleft 约束：
+  - 若修改了 Eigen 源文件，须按 MPL-2.0 第 3.2 条提供修改后的源码；
+  - 若用户请求获取 Eigen 源码，须在合理期限内提供对应版本。
+
+除 Eigen 外，WPMZ 的其余静态依赖（Expat、libkml、zlib、Minizip、
+uriparser、Boost、RapidJSON、json11、djiprotobuf）均为 MIT / BSD /
+BSL / zlib 等宽松许可，闭源分发无传染性风险。
+
+### 4.6 源码获取声明
+
+对于 LGPL / GPL / MPL 许可的组件，如用户请求获取对应版本的源代码，
+分发者有义务在许可证要求的期限内提供。建议保留以下组件对应版本的
+源代码存档，或在分发文档中注明上游源码获取方式。
+
+--------------------------------------------------------------------------------
+
+## 附录：deps/ 完整库文件清单（按字母排序）
+
+    文件名                      许可证标识符            章节
+    ────────────────────────    ──────────────────────  ────
+    libCharLS.so.2              BSD-3-Clause            3.3
+    libaec.so.0                 BSD-2-Clause            3.4
+    libarmadillo.so.9           Apache-2.0              3.1
+    libarpack.so.2              BSD-3-Clause            3.3
+    libasn1.so.8                BSD-3-Clause (Heimdal)  3.5
+    libblas.so.3                BSD-3-Clause            3.3
+    libbrotlicommon.so.1        MIT                     3.2
+    libbrotlidec.so.1           MIT                     3.2
+    libbz2.so.1.0               bzip2 License           3.22
+    libcfitsio.so.8             NASA permissive         3.25
+    libcom_err.so.2             MIT (MIT Kerberos)      3.6
+    libcrypt.so.1               LGPL-2.1+               3.11
+    libcrypto.so.1.1            OpenSSL License         3.9
+    libcurl-gnutls.so.4         curl License (MIT)      3.2
+    libdap.so.25                LGPL-2.1+               3.11
+    libdapclient.so.6           LGPL-2.1+               3.11
+    libdfalt.so.0               BSD-style (HDF)         3.7
+    libepsilon.so.1             GPL-2.0+ / LGPL-2.0+   3.16
+    libexpat.so.1               MIT                     3.2
+    libffi.so.7                 MIT                     3.2
+    libfontconfig.so.1          MIT                     3.2
+    libfreetype.so.6            FTL / GPL-2.0+          3.17
+    libfreexl.so.1              MPL-1.1/LGPL-2.1+/GPL  3.15
+    libfyba.so.0                MIT                     3.2
+    libfygm.so.0                MIT                     3.2
+    libfyut.so.0                MIT                     3.2
+    libgdal.so.26               MIT/X                   3.2
+    libgeos-3.8.0.so            LGPL-2.1                3.11
+    libgeos_c.so.1              LGPL-2.1                3.11
+    libgeotiff.so.5             MIT / Public Domain     3.26
+    libgfortran.so.5            GPL-3.0+ w/ GCC RLE    3.14
+    libgif.so.7                 MIT                     3.2
+    libgmp.so.10                LGPL-3.0+ / GPL-2.0+   3.12
+    libgnutls.so.30             LGPL-2.1+               3.11
+    libgssapi.so.3              BSD-3-Clause (Heimdal)  3.5
+    libgssapi_krb5.so.2         MIT (MIT Kerberos)      3.6
+    libhcrypto.so.4             BSD-3-Clause (Heimdal)  3.5
+    libhdf5_serial.so.103       BSD-style (HDF)         3.7
+    libhdf5_serial_hl.so.100    BSD-style (HDF)         3.7
+    libheimbase.so.1            BSD-3-Clause (Heimdal)  3.5
+    libheimntlm.so.0            BSD-3-Clause (Heimdal)  3.5
+    libhogweed.so.5             LGPL-3.0+ / GPL-2.0+   3.12
+    libhx509.so.5               BSD-3-Clause (Heimdal)  3.5
+    libicudata.so.66            ICU License             3.19
+    libicuuc.so.66              ICU License             3.19
+    libidn2.so.0                LGPL-3.0+ / GPL-2.0+   3.12
+    libjbig.so.0                GPL-2.0+                3.13
+    libjpeg.so.8                IJG License             3.20
+    libjson-c.so.4              MIT                     3.2
+    libk5crypto.so.3            MIT (MIT Kerberos)      3.6
+    libkeyutils.so.1            LGPL-2.1+               3.11
+    libkmlbase.so.1             BSD-3-Clause            3.3
+    libkmldom.so.1              BSD-3-Clause            3.3
+    libkmlengine.so.1           BSD-3-Clause            3.3
+    libkrb5.so.26               BSD-3-Clause (Heimdal)  3.5
+    libkrb5.so.3                MIT (MIT Kerberos)      3.6
+    libkrb5support.so.0         MIT (MIT Kerberos)      3.6
+    liblapack.so.3              BSD-3-Clause            3.3
+    liblber-2.4.so.2            OpenLDAP PL 2.8         3.18
+    liblcms2.so.2               MIT                     3.2
+    libldap_r-2.4.so.2          OpenLDAP PL 2.8         3.18
+    libltdl.so.7                LGPL-2.1+               3.11
+    liblzma.so.5                Public Domain           3.29
+    libmfhdfalt.so.0            BSD-style (HDF)         3.7
+    libminizip.so.1             zlib License            3.8
+    libmysqlclient.so.21        GPL-2.0 ¹              3.13
+    libnetcdf.so.15             BSD-3-Clause            3.3
+    libnettle.so.7              LGPL-3.0+ / GPL-2.0+   3.12
+    libnghttp2.so.14            MIT                     3.2
+    libnspr4.so                 MPL-2.0                 3.10
+    libnss3.so                  MPL-2.0                 3.10
+    libnssutil3.so              MPL-2.0                 3.10
+    libodbc.so.2                LGPL-2.1+               3.11
+    libodbcinst.so.2            LGPL-2.1+               3.11
+    libogdi.so.4.1              Permissive (自定义)     3.28
+    libopencv_core.so.4.3       Apache-2.0              3.1
+    libopencv_imgproc.so.4.3    Apache-2.0              3.1
+    libopenjp2.so.7             BSD-2-Clause            3.4
+    libp11-kit.so.0             BSD-3-Clause            3.3
+    libpcre.so.3                BSD-3-Clause            3.3
+    libplc4.so                  MPL-2.0                 3.10
+    libplds4.so                 MPL-2.0                 3.10
+    libpng16.so.16              libpng License          3.8
+    libpoppler.so.97            GPL-2.0 / GPL-3.0      3.13
+    libpq.so.5                  PostgreSQL License      3.23
+    libproj.so.15               MIT                     3.2
+    libpsl.so.5                 MIT                     3.2
+    libqhull.so.7               Qhull License (自定义)  3.27
+    libquadmath.so.0            LGPL-2.1+               3.11
+    libroken.so.18              BSD-3-Clause (Heimdal)  3.5
+    librtmp.so.1                LGPL-2.1+               3.11
+    libsasl2.so.2               BSD-4-Clause (CMU)      3.24
+    libsmime3.so                MPL-2.0                 3.10
+    libspatialite.so.7          MPL-1.1/LGPL-2.1+/GPL  3.15
+    libsqlite3.so.0             Public Domain           3.29
+    libssh.so.4                 LGPL-2.1+               3.11
+    libssl.so.1.1               OpenSSL License         3.9
+    libsuperlu.so.5             BSD-3-Clause            3.3
+    libsz.so.2                  BSD-2-Clause            3.4
+    libtasn1.so.6               LGPL-2.1+               3.11
+    libtiff.so.5                libtiff License         3.21
+    libunistring.so.2           LGPL-3.0+ / GPL-2.0+   3.12
+    liburiparser.so.1           BSD-3-Clause            3.3
+    libuuid.so.1                BSD-3-Clause            3.3
+    libwebp.so.6                BSD-3-Clause            3.3
+    libwind.so.0                BSD-3-Clause (Heimdal)  3.5
+    libxerces-c-3.2.so          Apache-2.0              3.1
+    libxml2.so.2                MIT                     3.2
+    libz.so.1                   zlib License            3.8
+    libzstd.so.1                BSD-3-Clause            3.3
+
+    ¹ MySQL FOSS License Exception 适用，见第 3.13 节注释。

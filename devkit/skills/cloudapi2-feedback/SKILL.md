@@ -203,7 +203,7 @@ diag.sh session set <id> log_since_minutes=10
 
 不设置则默认 60 分钟。`session collect` 会自动读取 meta 中的 `log_since_minutes` 值。
 
-**`docker_container` 很重要**：私有化部署的微服务（skeleton-server、pf-notify-service 等）以容器形式运行，SDK 日志在容器内部（如 `/app/flight_hub_sdk_*.log`），宿主机路径找不到。不指定容器名 → SDK 日志采集缺失 → 判级 L3。指定后脚本会自动进入容器内搜索 SDK 日志文件并取末 200 行。
+**`docker_container` 很重要**：私有化部署的微服务（skeleton-server、notify-service 等）以容器形式运行，SDK 日志在容器内部（如 `/app/flight_hub_sdk_*.log`），宿主机路径找不到。不指定容器名 → SDK 日志采集缺失 → 判级 L3。指定后脚本会自动进入容器内搜索 SDK 日志文件并取末 200 行。
 
 如果用户不确定容器名，AI 应主动通过 SSH 执行 `docker ps | grep -iE 'skeleton|pf-'` 帮助确认。
 
@@ -347,7 +347,7 @@ sessions/<id>/
   evidence.txt               # 环境摘要（env/disk/network/process/容器列表）
   logs/
     pf-devkit-skeleton-server.txt   # skeleton-server 容器日志（主后端/SDK）
-    pf-notify-service.txt           # 通知服务容器日志
+    notify-service.txt              # 通知服务容器日志
     sdk-log.txt                     # SDK 日志（从主容器内提取）
   attachments/                 # 用户补充材料（截图、HAR、配置文件等）
   session-<id>-logs.zip      # pack 后生成（含 logs/ + evidence.txt + attachments/）

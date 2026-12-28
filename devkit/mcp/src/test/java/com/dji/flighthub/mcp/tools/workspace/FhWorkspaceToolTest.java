@@ -51,7 +51,7 @@ class FhWorkspaceToolTest {
         sessionManager = new SessionManager(properties);
         SdkService sdkService = new SdkService();
         ListenChannelSupport listenSupport = new ListenChannelSupport(new SubscriptionBuffer());
-        tool = new FhWorkspaceTool(sessionManager, sdkService, listenSupport);
+        tool = new FhWorkspaceTool(sessionManager, sdkService, listenSupport, TEST_UPLOAD_DIR);
     }
 
     /**
@@ -177,7 +177,7 @@ class FhWorkspaceToolTest {
 
         Map<String, Object> result = tool.execute(Map.of(
                 "action", "submit",
-                "file_path", "/tmp/route.kmz"
+                "file_path", TEST_UPLOAD_DIR + "/route.kmz"
         ));
 
         assertEquals(false, result.get("success"));
@@ -205,7 +205,7 @@ class FhWorkspaceToolTest {
         Map<String, Object> result = tool.execute(Map.of(
                 "action", "submit",
                 "wayline_name", "New Route",
-                "file_path", "/tmp/route.kmz"
+                "file_path", TEST_UPLOAD_DIR + "/route.kmz"
         ));
 
         assertEquals(true, result.get("success"));
@@ -227,7 +227,7 @@ class FhWorkspaceToolTest {
         Map<String, Object> result = tool.execute(Map.of(
                 "action", "submit",
                 "wayline_name", "Survey Route",
-                "file_path", "/tmp/survey.kmz"
+                "file_path", TEST_UPLOAD_DIR + "/survey.kmz"
         ));
 
         assertEquals(true, result.get("success"));
@@ -396,6 +396,20 @@ class FhWorkspaceToolTest {
                 "file_paths", List.of(
                         TEST_UPLOAD_DIR + "/wayline-a.kmz",
                         TEST_UPLOAD_DIR + "/../../etc/passwd")
+        ));
+
+        assertEquals(false, result.get("success"));
+        assertTrue(result.get("error_message").toString().contains("must be within"));
+    }
+
+    @Test
+    void execute_shouldReject_whenRelativeTraversalRefPassed() {
+        sessionManager.createSession("uuid", "ws");
+
+        Map<String, Object> result = tool.execute(Map.of(
+                "action", "submit",
+                "wayline_name", "Traversal Route",
+                "file_path", "../../tmp/a14-outside-secret.txt"
         ));
 
         assertEquals(false, result.get("success"));

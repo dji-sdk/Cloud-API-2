@@ -58,6 +58,7 @@ class JwtAuthenticationProviderTest {
 
     private UserEntity stubUser(Long id, int passwordVersion) {
         UserEntity user = new UserEntity("testuser", "hash", "nick", null, "admin");
+        user.setStatus("approved");
         try {
             var idField = UserEntity.class.getDeclaredField("id");
             idField.setAccessible(true);
@@ -104,7 +105,9 @@ class JwtAuthenticationProviderTest {
     @Test
     void authenticate_shouldReturnContext_whenTokenInQueryParam() throws AuthenticationException {
         String token = tokenProvider.generateToken(2L, "bob", "user", 0);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(stubUser(2L, 0)));
+        UserEntity user = stubUser(2L, 0);
+        user.setRole("user");
+        when(userRepository.findById(2L)).thenReturn(Optional.of(user));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addParameter("token", token);
@@ -153,6 +156,54 @@ class JwtAuthenticationProviderTest {
         assertThatThrownBy(() -> authProvider.authenticate(request))
                 .isInstanceOf(AuthenticationException.class)
                 .hasMessageContaining("密码已变更");
+    }
+
+    @Test
+    void authenticate_shouldThrow_whenUserDisabled() {
+        String token = tokenProvider.generateToken(1L, "alice", "admin", 0);
+        UserEntity disabled = stubUser(1L, 0);
+        disabled.setEnabled(false);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(disabled));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer " + token);
+
+        assertThatThrownBy(() -> authProvider.authenticate(request))
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessageContaining("禁用");
+    }
+
+    @Test
+    void authenticate_shouldThrow_whenUserNotApproved() {
+        String token = tokenProvider.generateToken(1L, "alice", "admin", 0);
+        UserEntity pending = stubUser(1L, 0);
+        pending.setStatus("pending");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(pending));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer " + token);
+
+        assertThatThrownBy(() -> authProvider.authenticate(request))
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessageContaining("审核");
+    }
+
+    @Test
+    void authenticate_shouldUseDbRole_whenTokenRoleStale() throws AuthenticationException {
+        // token 签发时为 admin，之后被降权为 user：权限必须以 DB 当前角色为准
+        String token = tokenProvider.generateToken(1L, "alice", "admin", 0);
+        UserEntity demoted = stubUser(1L, 0);
+        demoted.setRole("user");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(demoted));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer " + token);
+
+        Optional<SecurityContext> result = authProvider.authenticate(request);
+
+        assertThat(result).isPresent();
+        assertThat(result.get().roles()).containsExactly("user");
+        assertThat(result.get().hasRole("admin")).isFalse();
     }
 
     @Test

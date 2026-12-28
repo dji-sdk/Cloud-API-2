@@ -19,7 +19,7 @@ package com.dji.fh.feature.dashboard.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
- * 中继站统计 DTO（mock 数据）。
+ * 中继站统计 DTO（取自设备树的基站与 relay 节点）。
  *
  * @param total   总数
  * @param online  在线

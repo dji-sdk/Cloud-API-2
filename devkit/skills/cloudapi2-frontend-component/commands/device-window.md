@@ -23,7 +23,9 @@ $ARGUMENTS
    - `#project-app-container`（隐藏，paas.js 内部使用）
    - `#real-time-app-container`（小窗挂载点）
 3. **qiankun CSS 修复**：必须包含 `#__qiankun_microapp_wrapper_for_real_time_app__` 高度修复规则
-4. **加载顺序**：`paas.js` → `localStorage.setItem` → `initConfig` → `initNotifyCenter(wssUrl, auth)` → `loadMap(serverUrl, auth, wssUrl)` → `loadDeviceWindow`
+4. **加载顺序**：`paas.js`（带 `fh2`）→ **等待 `window.FH2` 就绪** → `localStorage.setItem` → `initConfig` → `initNotifyCenter(wssUrl, auth)` → `loadMap(serverUrl, auth, wssUrl)` → `loadDeviceWindow`
+   - **不要加载完立刻 `initConfig`**：paas.js 的 `onload` ≠ `window.FH2` 就绪；必须以轮询/回调等到 `window.FH2` 出现后再初始化，否则 `window.FH2 is undefined`
+   - **paas.js 加载方式（必须）**：解析期用 `document.write('<script src=".../paas.js" fh2><\/script>')`；若 JS 动态插入，必须 `setAttribute('fh2','')` 且当 `document.readyState !== 'loading'` 时补发 `DOMContentLoaded`。缺任一条件会「paas.js 已加载但 window.FH2 30s 超时」（详见 `references/cockpit.md` 第七节 0 / Q9）
 5. **鉴权**：
    - `localStorage.setItem('x-user-token', '[JWT_TOKEN]')` 必须在 `initConfig` 之前
    - `auth = { authKeys: ['X-User-Token'], headers: function() { return { 'X-User-Token': localStorage.getItem('x-user-token') || '' } } }`

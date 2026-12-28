@@ -182,6 +182,9 @@ function assertMockTaskEditable(taskUuid: string): void {
  *
  * 其中「待执行」(CREATED) 任务刻意造出两种可编辑性，便于离线验证列表页「编辑」
  * 按钮的置灰分支：task-008 为断点续飞（不可编辑），task-011 为普通单次定时（可编辑）。
+ *
+ * canSuspend / canResume 按后端规则（FlightTaskSuspendRules）手工给出：
+ * 仅 CREATED / PREPARING 可挂起，仅 SUSPENDED 可恢复；task-012 用于演示「恢复」分支。
  */
 const MOCK_TASKS: FlightTaskInfo[] = [
   {
@@ -195,6 +198,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     distanceMeters: 1520,
     minBatteryCapacity: 0,
     isBreakPointResume: false,
+    canSuspend: false,
+    canResume: false,
   },
   {
     taskUuid: 'task-002-def',
@@ -207,6 +212,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     distanceMeters: 2040,
     minBatteryCapacity: 0,
     isBreakPointResume: true,
+    canSuspend: false,
+    canResume: false,
   },
   {
     taskUuid: 'task-003-ghi',
@@ -220,6 +227,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     // 平台记为 taskType=1 的连续执行任务：靠电量阈值与"立即"任务区分
     minBatteryCapacity: 30,
     isBreakPointResume: false,
+    canSuspend: false,
+    canResume: false,
   },
   {
     taskUuid: 'task-004-jkl',
@@ -232,6 +241,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     distanceMeters: 880,
     minBatteryCapacity: 0,
     isBreakPointResume: false,
+    canSuspend: false,
+    canResume: false,
   },
   {
     taskUuid: 'task-005-mno',
@@ -246,6 +257,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     // 与 task-008-vwx 同设备且同排期档位，用于演示冲突标识
     isConflicted: true,
     isBreakPointResume: true,
+    canSuspend: false,
+    canResume: false,
   },
   {
     taskUuid: 'task-006-pqr',
@@ -258,6 +271,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     distanceMeters: 3120,
     minBatteryCapacity: 50,
     isBreakPointResume: false,
+    canSuspend: false,
+    canResume: false,
   },
   {
     taskUuid: 'task-007-stu',
@@ -270,6 +285,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     distanceMeters: 0,
     minBatteryCapacity: 0,
     isBreakPointResume: true,
+    canSuspend: false,
+    canResume: false,
   },
   {
     taskUuid: 'task-008-vwx',
@@ -285,6 +302,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     isConflicted: true,
     // 断点续飞：平台侧禁止编辑，用于验证列表「编辑」按钮置灰分支
     isBreakPointResume: true,
+    canSuspend: true,
+    canResume: false,
   },
   {
     taskUuid: 'task-009-yza',
@@ -297,6 +316,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     distanceMeters: 4560,
     minBatteryCapacity: 0,
     isBreakPointResume: false,
+    canSuspend: false,
+    canResume: false,
   },
   {
     taskUuid: 'task-010-bcd',
@@ -309,6 +330,8 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     distanceMeters: 0,
     minBatteryCapacity: 40,
     isBreakPointResume: false,
+    canSuspend: false,
+    canResume: false,
   },
   {
     taskUuid: 'task-011-efg',
@@ -322,6 +345,23 @@ const MOCK_TASKS: FlightTaskInfo[] = [
     minBatteryCapacity: 0,
     // 非断点续飞的单次定时任务：可编辑，用于验证按钮可点击分支
     isBreakPointResume: false,
+    canSuspend: true,
+    canResume: false,
+  },
+  {
+    taskUuid: 'task-012-hij',
+    name: '光伏区例行巡检（已挂起）',
+    sn: '1581F6GKD233400003',
+    // 挂起任务（平台状态 6）：用于验证列表「恢复」按钮分支
+    status: 'SUSPENDED',
+    taskType: 3,
+    waylineUuid: 'wl-012-hij',
+    createdAt: 1720684800,
+    distanceMeters: 0,
+    minBatteryCapacity: 0,
+    isBreakPointResume: false,
+    canSuspend: false,
+    canResume: true,
   },
 ]
 
@@ -396,14 +436,19 @@ export async function executeFlightTask(taskUuid: string): Promise<void> {
   if (!res.ok) throw await buildApiError(res, '执行任务失败')
 }
 
-/** 暂停执行中的任务。 */
+/**
+ * 挂起尚未执行的任务（后端下发平台状态 6）。
+ *
+ * 接口路径沿用 `/pause` 以保持兼容，但语义是「挂起」：平台只允许挂起待执行 / 准备中的任务，
+ * 调用前应以列表项的 `canSuspend` 为准。
+ */
 export async function pauseFlightTask(taskUuid: string): Promise<void> {
   if (isMockEnabled()) return
   const res = await authFetch(`${FLIGHT_TASK_BASE}/${taskUuid}/pause`, { method: 'POST' })
-  if (!res.ok) throw await buildApiError(res, '暂停任务失败')
+  if (!res.ok) throw await buildApiError(res, '挂起任务失败')
 }
 
-/** 恢复已暂停的任务。 */
+/** 解除挂起（后端下发平台状态 0），仅对 `canResume` 为 true 的任务有效。 */
 export async function resumeFlightTask(taskUuid: string): Promise<void> {
   if (isMockEnabled()) return
   const res = await authFetch(`${FLIGHT_TASK_BASE}/${taskUuid}/resume`, { method: 'POST' })

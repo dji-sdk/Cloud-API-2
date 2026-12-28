@@ -147,4 +147,15 @@ describe('StrategySection', () => {
     expect(wrapper.text()).not.toContain('执行时间')
     expect(wrapper.text()).not.toContain('最低执行电量')
   })
+
+  it('新建立即任务时提示设备占用前置校验', () => {
+    const wrapper = mountSection({ strategy: 'immediate' })
+    expect(wrapper.find('.field-hint').text()).toContain('进行中的任务')
+  })
+
+  it('编辑立即任务或选择其他策略时不提示设备占用', () => {
+    expect(mountSection({ strategy: 'immediate', isEdit: true }).find('.field-hint').exists())
+      .toBe(false)
+    expect(mountSection({ strategy: 'once' }).find('.field-hint').exists()).toBe(false)
+  })
 })

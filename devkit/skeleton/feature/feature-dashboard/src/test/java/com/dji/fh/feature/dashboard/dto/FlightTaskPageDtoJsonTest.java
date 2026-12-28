@@ -39,7 +39,7 @@ class FlightTaskPageDtoJsonTest {
         ObjectMapper mapper = new ObjectMapper();
         FlightTaskListItemDto item = new FlightTaskListItemDto(
                 "test-uuid", "测试任务", "SN001", "CREATED", 2, "wl-001",
-                1700000000L, 1200.0, 30, true, true);
+                1700000000L, 1200.0, 30, true, true, true, false);
         FlightTaskPageDto page = new FlightTaskPageDto(List.of(item), 1, false);
 
         JsonNode node = mapper.readTree(mapper.writeValueAsString(page));
@@ -63,5 +63,9 @@ class FlightTaskPageDtoJsonTest {
         assertThat(itemNode.get("isConflicted").asBoolean()).isTrue();
         assertThat(itemNode.has("isBreakPointResume")).isTrue();
         assertThat(itemNode.get("isBreakPointResume").asBoolean()).isTrue();
+        assertThat(itemNode.has("canSuspend")).isTrue();
+        assertThat(itemNode.get("canSuspend").asBoolean()).isTrue();
+        assertThat(itemNode.has("canResume")).isTrue();
+        assertThat(itemNode.get("canResume").asBoolean()).isFalse();
     }
 }

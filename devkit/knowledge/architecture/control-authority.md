@@ -6,7 +6,7 @@ audience: [agent, developer]
 complexity: intermediate
 summary: "飞控权限互斥锁模型（acquire → operate → release）"
 last_updated: 2026-08-05
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 related:
   - api-reference/flight-control.md
   - api-reference/core-rules.md

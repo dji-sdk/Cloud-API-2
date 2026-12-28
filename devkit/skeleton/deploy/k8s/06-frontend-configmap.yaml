@@ -18,7 +18,7 @@ data:
   VITE_FH2_BASE_URL: ""
   # 通知 ws 推送完整地址；同源反代部署时指向 /fh2-gw/ 前缀（wss 协议随对外 HTTPS 而定）
   VITE_FH2_WSS_URL: <REPLACE_ME>
-  # 上游 TLS 校验（fail-closed，安全审计 CICD-09）：默认 on。现场自签名证书需显式设 off；
+  # 上游 TLS 校验（fail-closed）：默认 on。现场自签名证书需显式设 off；
   # 内部 CA 用 FH2_PROXY_SSL_CA 指定（容器内路径）
   FH2_PROXY_SSL_VERIFY: "on"
   FH2_PROXY_SSL_CA: ""

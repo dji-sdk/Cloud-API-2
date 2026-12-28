@@ -17,7 +17,6 @@
 package com.dji.fh.feature.terra;
 
 import com.dji.fh.feature.terra.dto.ModelUrlDto;
-import com.dji.fh.feature.terra.dto.TileStorageInfo;
 import com.dji.fh.kernel.spi.auth.RequireAuthenticated;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -148,10 +147,9 @@ public class TileProxyController {
             return ResponseEntity.badRequest().build();
         }
 
-        TileStorageInfo info = terraService.getTileStorageInfo(fileId);
-        String objectUrl = info.storageBaseUrl() + info.filePrefix() + subPath;
-
         try {
+            // SDK 实现向平台网关换取带签名的读取地址；直读私有 MinIO 会 403
+            String objectUrl = terraService.resolveTileReadUrl(fileId, subPath);
             HttpRequest upstreamReq = HttpRequest.newBuilder()
                     .uri(URI.create(objectUrl))
                     .timeout(UPSTREAM_TIMEOUT)

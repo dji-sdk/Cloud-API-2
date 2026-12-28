@@ -6,7 +6,7 @@ audience: [agent, developer]
 complexity: intermediate
 summary: "6 条必须遵守的 SDK 集成核心规则"
 last_updated: 2026-08-05
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 related:
   - api-reference/flight-control.md
   - api-reference/error-codes.md

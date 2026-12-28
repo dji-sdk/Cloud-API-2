@@ -25,7 +25,8 @@
 
 | 诉求 | 目标 Skill | 说明 |
 |---|---|---|
-| DJI Cloud API 2 **前端 PaaS 组件**相关：`DJILivePlayer`、多路直播大屏、`paas.js`、Cesium 地图渲染、组件接入 | `frontend-component` | `DJILivePlayer` 是本体系的直播组件，**不是** DJI 消费级 App |
+| DJI Cloud API 2 **前端 PaaS 组件**相关：`DJILivePlayer`、多路直播大屏、`paas.js`、组件接入 | `frontend-component` | `DJILivePlayer` 是本体系的直播组件，**不是** DJI 消费级 App |
+| DJI Cloud API 2 **独立地图组件**相关：`MapView`、`map-sdk/index.js`、`plugins.doodle`/`flightArea`/`model`/`topo`、地图容器与 6003 | `map-frontend` | 与 `FH2.loadMap`（paas.js 地图微应用）是两套实现，判据看全局对象与资源入口 |
 | 目标坐标 / 云台角度 / 画面像素 → 经纬度反算、SEI 位置解算 | `sei-osd` | 属于 SEI/OSD 数据解析与地理换算场景 |
 | **MCP Server 的接入与配置**：在 Claude Code / Cursor / 任意 MCP 客户端里配置 MCP Server、部署 MCP | `mcp-deploy` | "配置 MCP 连接"是部署职责，与"第三方 IDE 无关"无关。**但不含运行中的 MCP Server 自身运维**：`fh_ops(action=status/set_log_level/shutdown)` 是已连接会话里的运行时工具，`shutdown` 真实会终止 MCP Server 进程（L3 + 人工确认），不要因为出现"关服务/停服务"字样就推给 `mcp-deploy`，判据见「场景 3b」 |
 | 用 `fh_*` 工具操控设备 / 选 MCP 工具 / 编排调用链 | `mcp-guide` | |
@@ -55,7 +56,7 @@
 │  knowledge-ingest — 用户说"入库/加到知识库"时优先               │
 ├──────────────────────────────────────────────────────────────┤
 │  水平基础层（按场景仲裁）                                      │
-│  sdk-core / frontend-component / mcp-guide                    │
+│  sdk-core / frontend-component / map-frontend / mcp-guide     │
 ├──────────────────────────────────────────────────────────────┤
 │  垂直场景层（业务细分）                                        │
 │  sdk-core 细化：device-management / sei-osd / cloudapi2-map /   │
@@ -66,8 +67,8 @@
 
 ### 仲裁规则
 
-1. **横切层优先**：用户消息包含反馈/提 issue 信号时，`feedback` 先介入；包含报错/错误码/排障信号时，`troubleshooting` 先介入，定位问题归属后再路由到具体 Skill。**例外**：地图域的"改完没生效/下发后设备没变"属于同步语义问题而非故障，归 `cloudapi2-map`（见场景 4 末段）
-2. **水平层互斥**：sdk-core（写 Java 代码）、frontend-component（写前端代码）、mcp-guide（选 MCP 工具）三者按输出物类型互斥，不会同时执行
+1. **横切层优先**：用户消息包含反馈/提 issue 信号时，`feedback` 先介入；包含报错/错误码/排障信号时，`troubleshooting` 先介入，定位问题归属后再路由到具体 Skill。**例外一**：地图域的"改完没生效/下发后设备没变"属于同步语义问题而非故障，归 `cloudapi2-map`（见场景 4 末段）。**例外二**：**仅** `MapView`（`map-sdk/index.js`）与 `WaylineView` 的 **`6003`** 属于接入类错误码例外——已明确是组件地图初始化失败时，先进 `map-frontend` / `frontend-component` 做静态修复；需要日志采集、多轮 RCA 或错误码归属不明时再转 `troubleshooting`。**未在下表开列的码一律按通用规则先走 `troubleshooting`**：包括 `4001`/`4002`（WS 鉴权/断连）、`5000`/`5001`（HTTP）、`6000`/`6001`/`6002`（解析/WASM/地图加载）、`7000`（OSS 上传）等——即使字面上像"组件加载失败"，也先由 `troubleshooting` 依错误码字典定位（`cloudapi2-troubleshooting/error-codes.yaml`，条目已含静态修复步骤），确认为接入问题后再转前端 Skill。判据是**错误码归属**而非措辞：只有 `MapView` / `WaylineView` 的 `6003` 开例外，其余码即使出现在组件里也属平台/鉴权/网络/资源排障
+2. **水平层互斥**：sdk-core（写 Java 代码）、frontend-component（写 paas.js 前端组件）、map-frontend（写 MapView 独立地图）、mcp-guide（选 MCP 工具）按输出物类型互斥，不会同时执行
 3. **垂直层从属**：device-management、sei-osd、cloudapi2-map、cloudapi2-payload、cloudapi2-ai 都是 sdk-core 的场景细化，匹配时**替代** sdk-core 执行（更精准的约束和参考文档）；cloudapi2-map 覆盖 `SafetyServiceModule`/`ElementModule`（飞行区、离线地图、解锁证书、地图元素），cloudapi2-payload 覆盖 `PsdkControlModule`/`PsdkResourceModule`（PSDK 探照灯、喊话器、Widget、音频资源），cloudapi2-ai 覆盖 `AIBoxModule`/`OnboardAiModule`/`AIInsideManageModule`/`AiAlertModule`（AI Box、机载 AI 识别/跟踪/告警、AI Inside 算法生命周期、AI 目标检测告警）。**例外**：写 Java 代码控制相机/云台时归 sdk-core（`CameraControlModule`，索引是 `String "99-0-0"`），不要因"负载"二字误路由到 cloudapi2-payload；但**运行时抢占控制权**（`fh_payload_acquire`/`fh_payload_release`/`fh_control_acquire`）归 mcp-guide，见「场景 3」
 4. **层间可组合**：垂直层可与前端层组合（如 sei-osd + frontend-component = 后端 SEI 获取 + 前端 Cesium 渲染）
 
@@ -78,18 +79,20 @@
 | 用户意图信号 | 主 Skill | 辅助 Skill（按需加载 reference） |
 |---|---|---|
 | 直接写**通用 SDK API 调用代码**：点名具体方法 / 模块（`listenAircraftLocation`、`getDroneOsdModule`、`returnHome`、`getDroneInstance`…）问「怎么调 / 回调怎么写 / 监听与取消怎么写」 | **sdk-core** | — |
+| **航线任务域**：写 Java 代码实现任务管理（创建任务、查看任务、任务列表 / 详情 / 轨迹、暂停恢复、终止、任务事件）；点名 `FlightTaskModule` / `FlightTaskControlModule` / `FlightTaskRecordModule` | **sdk-core** | `prompts/add-flight-task.md`；运行时直接调 `fh_flight_task` / `fh_wayline_*` → mcp-guide |
 | 写 **skeleton feature 模块** / `@EventListener` 消费 SDK 事件（`OsdUpdateEvent` / `DeviceOnlineEvent` / `HmsAlertEvent`）/ `DeviceStatusService` / 固件升级 / 设备上下线 | device-management | sdk-core（核心规则兜底）**注意**：这里的"设备"指的是**机场/无人机整机上下线**（`DeviceManagementModule`）。若订阅对象是 **PSDK 第三方负载**（`PsdkDeviceInfo`、`psdkIndex`、`listenDrcPsdkDeviceList`、`PsdkStateSummaryInfo`），归 cloudapi2-payload |
 | **设备运维域**：写 Java 代码管理机场空调/补光灯/充电/舱盖控制、固件自定义升级包、设备调试（RTK 标定/网络测试/日志管理/维修工单/自诊断）；点名 `DockControlModule` / `FirmwareManageModule` / `DeviceDebugModule` / `RtkCalibrationModule` / `NetworkTestModule` / `LogManagementModule` / `MaintenanceManagementModule` / `DiagnosisManagementModule` | device-management | sdk-core（核心规则兜底）；运行时直接调 `fh_device_debug`/`fh_firmware`/`fh_diagnosis`/`fh_dock_control` 等 MCP 工具 → mcp-guide |
 | **SEI 专有**：帧级位置、视频对齐、视锥 / FOV、像素反算、`subscribeArSeiInfo` / `subscribeFovSeiInfo` / `LiveModule` / `ArSeiInfo`；或**数据通道选型**（SEI vs OSD、`osd_frequency`、MQTT/DRC 通道怎么选） | sei-osd | sdk-core（核心规则兜底） |
 | **地图域**：写 Java 代码管理自定义飞行区（限飞区/作业区/禁降区）、地形障碍物离线地图、Flysafe 解锁证书、信号地图、地图元素（点/线/面/分组）；点名 `SafetyServiceModule` / `ElementModule`；或问**飞行区/离线地图改完为什么没在设备侧生效**（同步语义，非故障） | cloudapi2-map | sdk-core（核心规则兜底） |
 | **PSDK 负载域**：写 Java 代码控制探照灯 / 喊话器 / PSDK Widget / 浮窗文本 / PSDK UI 资源；管理喊话器音频资源（`getSTS` 直传、CRUD）；点名 `PsdkControlModule` / `PsdkResourceModule` / `psdkIndex`；或问**负载指令下发无反应 / listen 返回 -1 / cancel 编译不过** | cloudapi2-payload | sdk-core（核心规则兜底） |
 | **AI 域**：写 Java 代码管理 AI Box 应用 / 机载 AI 识别开关与跟踪 / AI 主动告警 / AI Inside 机载算法装载卸载 / AI 目标检测告警配置与查询；点名 `AIBoxModule` / `OnboardAiModule` / `AIInsideManageModule` / `AiAlertModule`；或问 `getAIBoxModule()` 判空无日志 / 大写方法名编译不过等 | cloudapi2-ai | sdk-core（核心规则兜底） |
-| 接入前端 PaaS 组件（Vue/HTML） | frontend-component | — |
+| 接入前端 PaaS 组件（Vue/HTML，`paas.js` / 驾驶舱 / 设备小窗 / 航线 / 回放） | frontend-component | — |
+| 接入**独立地图组件** `MapView`（`map-sdk/index.js` + Cesium、地图容器、`plugins.doodle`/`flightArea`/`model`/`topo`、6003） | map-frontend | — |
 | 选 MCP 工具 / 编排调用链 | mcp-guide | — |
-| 报错 / 错误码 / 排障 | troubleshooting | 定位后路由到对应 Skill |
+| 报错 / 错误码 / 排障 | troubleshooting | 定位后路由到对应 Skill；**唯一例外**：`MapView` 6003 → map-frontend、`WaylineView` 6003 → frontend-component（明确为地图初始化失败时）。其余前端错误码（`4001`/`4002`/`5000`/`5001`/`6000`/`6001`/`6002`/`7000`…）不开例外，一律先 troubleshooting |
 | **用户要反馈问题 / 提 issue**（"我要反馈一个问题"/"报个 bug"/"提个 issue"） | feedback | 走 `diag.sh session start` 闭环；**不要当成需求开发转交垂直层**；发现有错误码时转交 troubleshooting |
 | **设备无法直播** / 直播黑屏 / 设备离线 `212015` / EA340 / EA610 | troubleshooting | 走 `references/live-stream-device-troubleshooting.md`（固件 → 上云方式 → 底座 `.env` → 端口，通常非应用代码问题） |
-| **组合场景**：后端 + 前端 | sei-osd 或 device-management | frontend-component |
+| **组合场景**：后端 + 前端 | sei-osd 或 device-management | frontend-component / map-frontend（按前端产物选择） |
 | 部署 MCP Server / Docker 部署 MCP / MCP 接入 | mcp-deploy | — （安装、构建镜像、写客户端配置）。运行中 MCP Server 自身的状态查询/日志级别/关停 → mcp-guide，判据见「场景 3b」 |
 | 部署 Skeleton / skeleton 部署 | skeleton-deploy | — |
 | 入库 / 加到知识库 / ingest | knowledge-ingest | — |
@@ -162,8 +165,9 @@
 | sdk-core | 用户提到 SafetyServiceModule / ElementModule / 飞行区 / 离线地图 / 解锁证书 / 地图元素 | cloudapi2-map |
 | sdk-core | 用户提到 PsdkControlModule / PsdkResourceModule / 探照灯 / 喊话器 / PSDK Widget / 浮窗 / psdkIndex / STS 直传 | cloudapi2-payload |
 | sdk-core | 用户提到 AIBoxModule / OnboardAiModule / AIInsideManageModule / AiAlertModule / AI Box / 机载 AI 识别 / AI 跟踪 / AI Inside / AI 目标检测告警 | cloudapi2-ai |
-| sdk-core | 用户问 MCP 工具选择 / fh_* 调用 | mcp-guide |
+| sdk-core | 用户问 MCP 工具选择 / fh_* 调用（含 `fh_flight_task` / `fh_wayline_control`） | mcp-guide |
 | mcp-guide | 用户要写 Java 代码而非调 MCP 工具 | sdk-core 或垂直层 Skill |
+| mcp-guide | 用户要**写 Java 代码**实现航线任务管理（创建 / 查看 / 列表 / 详情 / 暂停恢复 / 终止）而非调 `fh_flight_task` / `fh_wayline_control` 等 MCP 工具 | sdk-core（`prompts/add-flight-task.md`） |
 | mcp-guide | 用户要写 Java 代码管理飞行区/离线地图/解锁证书/地图元素而非调 `fh_flight_area_manage`/`fh_offline_map` 等 MCP 工具 | cloudapi2-map |
 | mcp-guide | 用户要写 Java 代码控制探照灯/喊话器/Widget 而非调 `fh_searchlight`/`fh_speaker`/`fh_psdk_widget` | cloudapi2-payload |
 | mcp-guide | 用户要写 Java 代码管理 AI Box/机载 AI/AI Inside/AI 目标检测告警而非调 AI 相关 `fh_*` MCP 工具 | cloudapi2-ai |
@@ -179,10 +183,14 @@
 | device-management | 用户问前端页面 / Vue 组件 / Cesium 可视化 | frontend-component |
 | sei-osd | 用户问前端 Cesium 渲染 / FOV 可视化 | frontend-component（辅助） |
 | frontend-component | 用户问后端 SDK 调用 / Java 代码 | sdk-core 或垂直层 Skill |
+| map-frontend | 用户问 `FH2.loadMap` / `paas.js` / 驾驶舱 / 设备小窗 | frontend-component |
+| map-frontend | 用户要写 Java 代码管理飞行区或下发设备 | cloudapi2-map |
 | 任意 Skill | 用户报错 / 错误码 / "不工作" / "白屏" | troubleshooting（先介入） |
 | 任意 Skill | 用户说"我要反馈一个问题 / 报个 bug / 提个 issue"（**无错误码也算**） | feedback → `diag.sh session start` 闭环（**不要当成功能需求转交垂直层**；发现有错误码时由 feedback 转交 troubleshooting） |
 | 任意 Skill | 用户说"直播打不开 / 直播黑屏 / 设备离线 `212015` / EA340 / EA610" | troubleshooting → `references/live-stream-device-troubleshooting.md`（**不要转给写代码的 Skill**：此类根因通常在固件/上云方式/底座 `.env`/端口，改应用代码无效） |
 | troubleshooting | 用户问飞行区/离线地图**改完为什么没在设备侧生效**（不是调用报错） | cloudapi2-map（同步语义是两段式设计，非故障） |
+| troubleshooting | 用户问 `MapView` 6003（`map-sdk/index.js` + `window.MapView`）且已定位到组件初始化/资源加载 | map-frontend（接入问题，非平台故障） |
+| troubleshooting | 用户问 `WaylineView` 6003 且已定位到组件初始化/资源加载 | frontend-component（接入问题，非平台故障） |
 | 任意 Skill | 用户说"部署 MCP"/"安装 MCP"/"MCP deploy" | mcp-deploy |
 | 任意 Skill | 用户要**运行中 MCP Server 自身**的状态/日志级别/关停（`fh_ops`），而非安装部署 | mcp-guide（见「场景 3b」） |
 | 任意 Skill | 用户说"部署 skeleton"/"安装 skeleton" | skeleton-deploy |
@@ -213,8 +221,8 @@
 
 ### 场景 1b：device-management vs sdk-core
 
-- 用户要**在 skeleton 项目里加 feature 模块 / 用 `@EventListener` 消费 KernelEvent** → device-management
-- 用户只是**写一段 SDK 调用代码**（不在 skeleton 上下文）→ sdk-core
+- 用户要**在 skeleton 项目里加 feature 模块 / 用 `@EventListener` 消费 KernelEvent / 点名设备事件类**（`OsdUpdateEvent`、`HmsAlertEvent`、`DeviceOnlineEvent`、`DeviceOfflineEvent`）→ device-management（点名事件类即意味着要订阅事件，即便没提 skeleton 也归此层）
+- 用户只是**写一段 SDK 调用代码**（不在 skeleton 上下文，且点名的是 `getDroneOsdModule`、`listenAircraftLocation` 这类方法 / 模块）→ sdk-core
 
 ### 场景 2：前端 vs 后端
 
@@ -238,6 +246,8 @@
 | 抢占 / 释放**云台或负载**控制权 | mcp-guide | `fh_payload_acquire` / `fh_payload_release` |
 | 抢占 / 释放**飞行控制权** | mcp-guide | `fh_control_acquire` |
 | 写 Java 代码实现控制权申请（点名 `CameraControlModule` / 控制权相关 API） | sdk-core | — |
+| 写 Java 代码实现**航线任务管理**（点名 `FlightTaskModule` / `FlightTaskControlModule`，或要求「实现创建任务 / 查看任务功能」） | sdk-core | — |
+| 用 MCP 工具创建 / 查询 / 暂停 / 恢复航线任务 | mcp-guide | `fh_flight_task` / `fh_wayline_execute` / `fh_wayline_control` / `fh_wayline_status` |
 
 > 注意：控制权属于**会话级独占状态**，与"怎么调 SDK 方法"是两类问题；`CameraControlModule` 归 sdk-core 的前提是用户要**写代码**，不能反过来用它把运行时操作拉回 sdk-core。
 

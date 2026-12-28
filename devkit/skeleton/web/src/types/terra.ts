@@ -119,6 +119,16 @@ export interface ModelDetail {
   createdAt: number
 }
 
+/** 二维正射影像的瓦片金字塔覆盖范围（XYZ 方案，Web 墨卡托，经纬度单位为度） */
+export interface ImageryCoverage {
+  minZoom: number
+  maxZoom: number
+  west: number
+  south: number
+  east: number
+  north: number
+}
+
 /** 批量删除请求 */
 export interface BatchDeleteRequest {
   fileIds: number[]

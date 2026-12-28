@@ -205,12 +205,11 @@
 THIRD-PARTY LICENSES
 
 This project redistributes third-party libraries subject to their own licenses.
-The flight-hub-sdk-2.0.0.jar bundles the following native libraries:
+The flight-hub-sdk-3.4.0.jar bundles third-party native libraries. See
+THIRD_PARTY_LICENSES.md for the component list and license status, and
+licenses/ for bundled license texts. A CycloneDX SBOM is available at
+sbom/flight-hub-sdk-3.4.0.cdx.json.
 
-  - libwebsockets (LGPL 2.1) — https://libwebsockets.org
-  - Eclipse Paho MQTT C (EPL 1.0 / EDL 1.0) — https://www.eclipse.org/paho/
-  - OpenSSL (Apache 2.0) — https://www.openssl.org
-
-Corresponding license texts are available from the upstream projects.
-Any integrator redistributing this SDK must comply with LGPL 2.1 / EPL 1.0 attribution
-requirements (provide license text and source-code acquisition method).
+Corresponding license texts are also available from the upstream projects.
+Any integrator redistributing this SDK must comply with the applicable
+third-party license attribution and source-offer requirements.

@@ -34,7 +34,7 @@ public class MockFlightTaskQueryService implements FlightTaskQueryService {
 
     private static final String[] STATUSES = {"SUCCESS", "FAILED", "CANCELLED"};
     private static final String[] ALL_STATUSES = {"SUCCESS", "FAILED", "CANCELLED", "EXECUTING", "PAUSED",
-            "CREATED", "PREPARING", "QUEUED"};
+            "SUSPENDED", "CREATED", "PREPARING", "QUEUED"};
     /**
      * 看板任务分布（{@link #listTasks}）使用的任务类型。
      *

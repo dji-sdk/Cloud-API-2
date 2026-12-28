@@ -23,6 +23,7 @@ import { triggerDownload, delay, DOWNLOAD_INTERVAL_MS } from '@/utils/download'
 export interface MediaFilters {
   fileType: MediaFilterType
   deviceSn: string
+  flightId: string
   startTime: string
   endTime: string
 }
@@ -44,6 +45,7 @@ export function useMediaList() {
   const filters = reactive<MediaFilters>({
     fileType: 'all',
     deviceSn: '',
+    flightId: '',
     startTime: '',
     endTime: '',
   })
@@ -66,6 +68,7 @@ export function useMediaList() {
     try {
       const resp = await fetchMediaList({
         deviceSn: filters.deviceSn || undefined,
+        flightId: filters.flightId?.trim() || undefined,
         fileType: filters.fileType,
         startTime: filters.startTime || undefined,
         endTime: filters.endTime || undefined,

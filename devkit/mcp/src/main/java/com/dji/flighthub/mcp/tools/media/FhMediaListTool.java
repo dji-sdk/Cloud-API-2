@@ -79,6 +79,9 @@ public class FhMediaListTool extends AbstractMcpTool {
     private static final int MAX_PAGE_SIZE = 200;
     private static final int MIN_PAGE_SIZE = 1;
 
+    /** Mock 模式下的虚拟总记录数 */
+    private static final int MOCK_TOTAL_COUNT = 128;
+
     private final SdkService sdkService;
 
     /**
@@ -245,10 +248,10 @@ public class FhMediaListTool extends AbstractMcpTool {
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("files", files);
-        data.put("total_count", 128);
+        data.put("total_count", MOCK_TOTAL_COUNT);
         data.put("start_index", params.startIndex);
         data.put("page_size", params.pageSize);
-        data.put("has_more", params.startIndex + files.size() < 128);
+        data.put("has_more", computeHasMore(params.startIndex, files.size(), MOCK_TOTAL_COUNT));
         data.put("_mock", true);
 
         return successResult(data, "Found " + files.size() + " media files.");
@@ -290,8 +293,7 @@ public class FhMediaListTool extends AbstractMcpTool {
             data.put("total_count", results.getTotal());
             data.put("start_index", params.startIndex);
             data.put("page_size", results.getPageSize());
-            data.put("has_more", results.getNextIndex() > 0
-                    && results.getNextIndex() < results.getTotal());
+            data.put("has_more", computeHasMore(params.startIndex, files.size(), results.getTotal()));
 
             return successResult(data, "Found " + files.size() + " media files.");
         } catch (SdkCallbackBridge.SdkException e) {
@@ -307,6 +309,22 @@ public class FhMediaListTool extends AbstractMcpTool {
             return errorResult("Failed to list media files: " + e.getMessage(),
                     "Check connectivity and try again.");
         }
+    }
+
+    /**
+     * 计算是否还有下一页。
+     *
+     * <p>判据为「起始偏移 + 本页实际返回条数 &lt; 总数」，不依赖 SDK 的 {@code nextIndex}
+     * —— 部分平台版本在尾页边界会返回 0 或 total，导致仍有剩余数据时被误判为无更多
+     * （HYAPP-203337）。
+     *
+     * @param startIndex    当前页起始偏移
+     * @param returnedCount 本页实际返回条数
+     * @param total         总记录数
+     * @return true 表示还有下一页
+     */
+    static boolean computeHasMore(int startIndex, int returnedCount, int total) {
+        return startIndex + returnedCount < total;
     }
 
     /**

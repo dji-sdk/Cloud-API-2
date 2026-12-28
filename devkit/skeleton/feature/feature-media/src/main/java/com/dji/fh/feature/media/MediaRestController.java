@@ -54,6 +54,7 @@ public class MediaRestController {
      * 媒体文件列表。
      *
      * @param deviceSn   设备 SN（可选）
+     * @param flightId   飞行任务 ID（可选，精确匹配）
      * @param fileType   文件类型，默认 all
      * @param startTime  起始时间（可选）
      * @param endTime    结束时间（可选）
@@ -64,12 +65,13 @@ public class MediaRestController {
     @GetMapping
     public MediaListResponse listMedia(
             @RequestParam(name = "device_sn", required = false) String deviceSn,
+            @RequestParam(name = "flight_id", required = false) String flightId,
             @RequestParam(name = "file_type", defaultValue = "all") String fileType,
             @RequestParam(name = "start_time", required = false) String startTime,
             @RequestParam(name = "end_time", required = false) String endTime,
             @RequestParam(name = "start_index", defaultValue = "0") int startIndex,
             @RequestParam(name = "page_size", defaultValue = "50") int pageSize) {
-        return service.listFiles(deviceSn, fileType, startTime, endTime, startIndex, pageSize);
+        return service.listFiles(deviceSn, flightId, fileType, startTime, endTime, startIndex, pageSize);
     }
 
     /**

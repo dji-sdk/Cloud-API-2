@@ -37,6 +37,7 @@ import { ensureFH2Init } from '@/composables/useFH2'
 import { useFH2ThemeBus } from '@/composables/useFH2ThemeBus'
 import { injectLink, injectScriptUMD } from '@/utils/sdk'
 import { formatPaasResourceErrorMessage } from '@/utils/paasMessages'
+import { buildSdkAuth } from '@/utils/sdkAuth'
 import SDKLoadingMask from '@/components/SDKLoadingMask.vue'
 import FlightRecordList from '@/components/flight-record/FlightRecordList.vue'
 import { checkWaylineExists } from '@/api/wayline'
@@ -68,6 +69,8 @@ onMounted(async () => {
     const cfg = useFH2Config()
 
     // ① 加载 paas.js（提供 window.Cesium，与其他视图共用）
+    //    刻意不调用 ensureFH2Map：本 SDK 自建地图且同样挂 #map-app-global，
+    //    起 FH2 地图会争抢同一容器与 global 作用域（详见 useFH2.ts 说明）。
     await ensureFH2Init()
 
     // ② 加载 FlyDataReplay SDK 资源
@@ -85,13 +88,7 @@ onMounted(async () => {
     }
 
     // ③ 鉴权配置
-    const auth = {
-      authKeys: ['X-User-Token', ...(cfg.sdkAuthKey ? [cfg.sdkAuthKey] : [])],
-      headers: () => ({
-        'X-User-Token': localStorage.getItem('x-user-token') ?? '',
-        ...(cfg.sdkAuthKey ? { [cfg.sdkAuthKey]: cfg.sdkAuthValue } : {}),
-      }),
-    }
+    const auth = buildSdkAuth(cfg.sdkAuthKey, cfg.sdkAuthValue)
 
     // ④ 读取当前主题，用于初始化 SDK
     const cs = getComputedStyle(document.documentElement)

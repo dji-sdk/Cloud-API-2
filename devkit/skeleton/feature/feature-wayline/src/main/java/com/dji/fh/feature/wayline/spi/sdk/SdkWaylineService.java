@@ -18,6 +18,7 @@ package com.dji.fh.feature.wayline.spi.sdk;
 
 import com.dji.fh.feature.wayline.BatchDownloadWaylinesResponse;
 import com.dji.fh.kernel.spi.util.DateTimeUtils;
+import com.dji.fh.feature.wayline.DeviceModelMapping;
 import com.dji.fh.feature.wayline.ImportWaylineResponse;
 import com.dji.fh.feature.wayline.WaylineExecutionInfo;
 import com.dji.fh.feature.wayline.WaylineExecutionsResponse;
@@ -59,7 +60,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -67,6 +68,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Consumer;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -129,11 +131,18 @@ public class SdkWaylineService extends WaylineService implements AutoCloseable {
     /** 媒体文件类型：照片。 */
     private static final String MEDIA_FILE_TYPE_PHOTO = "2";
 
-    /** 设备照片聚合时每页媒体数量. */
+    /** 媒体照片扫描时每页数量. */
     private static final int MEDIA_QUERY_PAGE_SIZE = 100;
 
     /** 设备照片聚合的最大扫描条数，避免设备照片过多时阻塞. */
     private static final int MAX_MEDIA_SCAN = 2000;
+
+    /**
+     * 按 flight_id / 时间范围解析任务文件夹时的最大扫描条数.
+     *
+     * <p>需扫描多页才能得到照片分布的公共目录；超出上限时以已扫描部分为准，照片数取平台 total。
+     */
+    private static final int MAX_FOLDER_SCAN = 1000;
 
     /** 并发调用 SDK 阻塞接口的最大线程数。 */
     private static final int SDK_QUERY_MAX_THREADS = 8;
@@ -237,14 +246,14 @@ public class SdkWaylineService extends WaylineService implements AutoCloseable {
     }
 
     /**
-     * 并发查询每个飞行任务的照片数，组装为 {@link WaylineExecutionInfo} 列表。
+     * 并发查询每个飞行任务的媒体文件夹，组装为 {@link WaylineExecutionInfo} 列表。
      *
      * <p>使用独立线程池 {@link #sdkQueryExecutor} 并发执行，
      * 避免阻塞 I/O 占用 {@code ForkJoinPool.commonPool()}。
      *
      * @param msm          MediaServiceModule 实例
      * @param matchedTasks 匹配的飞行任务列表
-     * @return 执行信息列表（含照片数）
+     * @return 执行信息列表（含照片数、文件夹 id 或不可用原因）
      */
     private List<WaylineExecutionInfo> queryExecutionsWithPhotoCount(
             MediaServiceModule msm, List<TaskDetail> matchedTasks) {
@@ -254,20 +263,8 @@ public class SdkWaylineService extends WaylineService implements AutoCloseable {
 
         List<CompletableFuture<WaylineExecutionInfo>> futures = new ArrayList<>(matchedTasks.size());
         for (TaskDetail task : matchedTasks) {
-            CompletableFuture<WaylineExecutionInfo> f = CompletableFuture.supplyAsync(() -> {
-                MediaFolderRef ref = queryMediaFolder(msm, task);
-                // id 保持任务 UUID（唯一，供前端 :key）；folderId 为媒体文件夹 id（数字，重建提交用）
-                // 无媒体文件夹时 folderId 置 null，前端据此禁用不可重建的执行
-                Integer folderId = ref != null ? ref.folderId() : null;
-                int photoCount = ref != null ? ref.photoCount() : 0;
-                return new WaylineExecutionInfo(
-                        task.getUuid(),
-                        task.getName(),
-                        photoCount,
-                        DateTimeUtils.toEpochSeconds(task.getCreatedAt()),
-                        folderId);
-            }, sdkQueryExecutor);
-            futures.add(f);
+            futures.add(CompletableFuture.supplyAsync(
+                    () -> toExecutionInfo(task, queryMediaFolder(msm, task)), sdkQueryExecutor));
         }
 
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
@@ -280,140 +277,201 @@ public class SdkWaylineService extends WaylineService implements AutoCloseable {
     }
 
     /**
+     * 把飞行任务与其媒体文件夹解析结果组装为执行信息.
+     *
+     * <p>id 保持任务 UUID（唯一，供前端 :key）；folderId 为媒体文件夹 id（重建提交用）。
+     * 不可重建时 folderId 为 null 并附原因码，前端据此禁用并展示具体原因（HYAPP-220269）。
+     *
+     * @param task   飞行任务
+     * @param folder 媒体文件夹解析结果
+     * @return 执行信息
+     */
+    private static WaylineExecutionInfo toExecutionInfo(TaskDetail task, MediaFolderResult folder) {
+        return new WaylineExecutionInfo(
+                task.getUuid(),
+                task.getName(),
+                folder.photoCount(),
+                DateTimeUtils.toEpochSeconds(task.getCreatedAt()),
+                folder.folderId(),
+                folder.unavailableReason());
+    }
+
+    /**
      * 查询飞行任务关联的媒体文件夹 id 与照片数.
      *
-     * <p>媒体文件 {@code filePath} 即其所属文件夹 id。按任务时间范围 + 照片类型
-     * 过滤 {@code getMediaFilesList}，取首条文件的 {@code filePath} 作为文件夹 id，
-     * {@code total} 作为照片数。folderUuid 无法从媒体层获取，故重建改用 folder id。
+     * <p>媒体文件 {@code filePath} 是从根目录起的文件夹 id 路径（如 {@code 165/1274/1275}），
+     * 解析规则见 {@link MediaFolderResolver}。folderUuid 无法从媒体层获取，故重建改用 folder id。
+     *
+     * <p>关联策略分主路径与回退（HYAPP-203332）：
+     * <ol>
+     *   <li><b>主路径</b>：按 {@code flight_id}（任务 UUID）过滤 {@code getMediaFilesList}。
+     *       {@code flight_id} 是平台原生的任务↔媒体关联键（与媒体管理页同源），
+     *       不受设备 SN 口径（机场 SN vs 无人机 SN）与上传时间窗影响，最可靠。</li>
+     *   <li><b>回退</b>：主路径无可用文件夹时（兼容旧数据/平台未回填 flight_id），
+     *       退化为按飞行时间范围 + deviceSn 过滤，仍为空再按设备全量照片聚合（启发式）。</li>
+     * </ol>
      *
      * @param msm  MediaServiceModule 实例
      * @param task 飞行任务
-     * @return 文件夹引用（id + 照片数）；无媒体数据时返回 null
+     * @return 解析结果；不可用时带原因码，永不返回 null
      */
-    private MediaFolderRef queryMediaFolder(MediaServiceModule msm, TaskDetail task) {
+    private MediaFolderResult queryMediaFolder(MediaServiceModule msm, TaskDetail task) {
         try {
-            long startTime = parseEpochSeconds(task.getRunAt());
-            long endTime = parseEpochSeconds(task.getCompletedAt());
-            // 时间范围不完整时直接返回 null（不可重建），避免退化为无界设备全量查询
-            if (startTime <= 0 || endTime <= 0) {
-                LOG.debug("飞行任务时间范围不完整，跳过媒体查询：taskUuid={}, runAt={}, completedAt={}",
-                        task.getUuid(), task.getRunAt(), task.getCompletedAt());
-                return null;
+            // 主路径：按 flight_id（任务 UUID）精确关联媒体
+            MediaFolderResult byFlight = queryMediaFolderByFlightId(msm, task);
+            if (byFlight.isAvailable()) {
+                return byFlight;
             }
-            // 先按时间范围（runAt ~ completedAt）精确过滤
-            MediaFolderRef strict = queryMediaFolderByParams(msm, task,
-                    task.getSn(), startTime, endTime);
-            if (strict != null) {
-                return strict;
+            // 回退：主路径无可用文件夹时按时间范围 + deviceSn 过滤（兼容未回填 flight_id 的旧数据）
+            MediaFolderResult byWindow = queryMediaFolderByTimeWindow(msm, task);
+            if (byWindow.isAvailable()) {
+                return byWindow;
             }
-            // 时间范围查不到则回退（启发式）：扫描该设备全部照片，取照片最集中的文件夹 id。
-            // 这是一个明确的启发性归因——相机延迟上传/时钟偏移时，任务执行与照片拍摄时间可能不一致，
-            // 可能把其他航次的照片归到本任务下。仅当精确查询确定无数据时回退，且结果仅供前端选择参考。
-            LOG.debug("时间范围媒体查询为空，回退为设备全量照片统计（启发式归因）：taskUuid={}, sn={}",
-                    task.getUuid(), task.getSn());
-            return queryDevicePhotosAggregated(msm, task);
+            MediaFolderResult result = MediaFolderResult.moreInformative(byFlight, byWindow);
+            LOG.info("飞行任务无可重建的媒体文件夹：taskUuid={}, reason={}, photoCount={}",
+                    task.getUuid(), result.unavailableReason(), result.photoCount());
+            return result;
         } catch (Exception e) {
-            LOG.warn("查询飞行任务媒体文件夹失败（非致命，返回 null）：taskUuid={}, deviceSn={}, error={}",
-                    task.getUuid(), task.getSn(), e.getMessage());
-            return null;
+            LOG.warn("查询飞行任务媒体文件夹失败（非致命，标记不可重建）：taskUuid={}, deviceSn={}, error={}",
+                    task.getUuid(), task.getSn(), e.getMessage(), e);
+            return MediaFolderResult.unavailable(MediaFolderResolver.REASON_QUERY_FAILED, 0);
         }
     }
 
     /**
-     * 扫描设备全部照片，按 file_path（文件夹 id）统计出现次数，返回照片最多的文件夹.
+     * 主路径：按 {@code flight_id}（任务 UUID）精确查询媒体文件夹 id 与照片数.
+     *
+     * <p>{@code flight_id} 是平台原生的任务↔媒体关联键，查询时无需传 deviceSn 与时间范围，
+     * 避免因机场延迟上传、设备 SN 口径不一致导致的漏查（HYAPP-203332）。
+     * 同一次飞行的照片可能分布在任务目录及其子目录，取全部照片的公共目录（HYAPP-220269）。
      *
      * @param msm  MediaServiceModule 实例
-     * @param task 飞行任务（提供 deviceSn，仅用于日志）
-     * @return 照片最多的文件夹引用；无有效文件夹时返回 null
+     * @param task 飞行任务（提供 UUID 作为 flight_id）
+     * @return 解析结果；UUID 为空时为 {@code NO_PHOTO}
      */
-    private MediaFolderRef queryDevicePhotosAggregated(MediaServiceModule msm, TaskDetail task) {
-        Map<String, Integer> counts = new HashMap<>();
-        int startIndex = 0;
-        int scanned = 0;
-        while (scanned < MAX_MEDIA_SCAN) {
-            GetMediaFilesListParams params = new GetMediaFilesListParams();
+    private MediaFolderResult queryMediaFolderByFlightId(MediaServiceModule msm, TaskDetail task) {
+        String flightId = task.getUuid();
+        if (flightId == null || flightId.isBlank()) {
+            return MediaFolderResult.unavailable(MediaFolderResolver.REASON_NO_PHOTO, 0);
+        }
+        PhotoPathScan scan = scanPhotoPaths(msm, params -> params.setFlightId(flightId), MAX_FOLDER_SCAN);
+        return warnIfUnrecognized(task, scan,
+                MediaFolderResolver.resolveCommonFolder(scan.pathCounts(), scan.platformTotal()));
+    }
+
+    /**
+     * 回退路径：按飞行时间范围 + deviceSn 过滤媒体，仍不可用再按设备全量照片聚合（启发式）.
+     *
+     * <p>仅在主路径（flight_id）无可用文件夹时触发，兼容平台未回填 flight_id 的历史数据。
+     *
+     * @param msm  MediaServiceModule 实例
+     * @param task 飞行任务
+     * @return 解析结果；时间范围不完整时为 {@code NO_PHOTO}
+     */
+    private MediaFolderResult queryMediaFolderByTimeWindow(MediaServiceModule msm, TaskDetail task) {
+        long startTime = parseEpochSeconds(task.getRunAt());
+        long endTime = parseEpochSeconds(task.getCompletedAt());
+        // 时间范围不完整时直接判不可用，避免退化为无界设备全量查询
+        if (startTime <= 0 || endTime <= 0) {
+            LOG.debug("flight_id 无可用文件夹且时间范围不完整，跳过回退查询：taskUuid={}, runAt={}, completedAt={}",
+                    task.getUuid(), task.getRunAt(), task.getCompletedAt());
+            return MediaFolderResult.unavailable(MediaFolderResolver.REASON_NO_PHOTO, 0);
+        }
+        // 先按时间范围（runAt ~ completedAt）精确过滤
+        PhotoPathScan strictScan = scanPhotoPaths(msm, params -> {
             params.setDeviceSn(task.getSn());
+            params.setStartCreateTime(startTime);
+            params.setEndCreateTime(endTime);
+        }, MAX_FOLDER_SCAN);
+        MediaFolderResult strict = warnIfUnrecognized(task, strictScan,
+                MediaFolderResolver.resolveCommonFolder(strictScan.pathCounts(), strictScan.platformTotal()));
+        if (strict.isAvailable()) {
+            return strict;
+        }
+        // 时间范围查不到则回退（启发式）：扫描该设备全部照片，取照片最多的叶子目录。
+        // 这是一个明确的启发性归因——相机延迟上传/时钟偏移时，任务执行与照片拍摄时间可能不一致，
+        // 可能把其他航次的照片归到本任务下。仅当精确查询确定无数据时回退，且结果仅供前端选择参考。
+        // 此处取叶子目录而非公共前缀，避免公共前缀过宽把该设备其他航次的照片一并纳入。
+        LOG.debug("时间范围媒体查询无可用文件夹，回退为设备全量照片统计（启发式归因）：taskUuid={}, sn={}",
+                task.getUuid(), task.getSn());
+        PhotoPathScan deviceScan = scanPhotoPaths(msm, params -> params.setDeviceSn(task.getSn()), MAX_MEDIA_SCAN);
+        MediaFolderResult aggregated = MediaFolderResolver.resolveDominantLeaf(deviceScan.pathCounts());
+        return aggregated.isAvailable() ? aggregated : MediaFolderResult.moreInformative(strict, aggregated);
+    }
+
+    /**
+     * 分页扫描照片，统计每个 {@code filePath} 下的照片数.
+     *
+     * <p>统一设置分页与照片类型，再由 {@code filter} 追加过滤条件（flight_id / 时间范围 / deviceSn），
+     * 供三条查询路径复用（DRY）。扫描条数达到 {@code maxScan} 后停止。
+     *
+     * @param msm     MediaServiceModule 实例
+     * @param filter  追加查询条件
+     * @param maxScan 最大扫描条数
+     * @return 扫描结果（filePath → 照片数，及平台返回的照片总数）
+     */
+    private PhotoPathScan scanPhotoPaths(MediaServiceModule msm,
+                                         Consumer<GetMediaFilesListParams> filter, int maxScan) {
+        Map<String, Integer> pathCounts = new LinkedHashMap<>();
+        int platformTotal = 0;
+        int startIndex = 0;
+        while (startIndex < maxScan) {
+            GetMediaFilesListParams params = new GetMediaFilesListParams();
             params.setStartIndex(startIndex);
             params.setPageSize(MEDIA_QUERY_PAGE_SIZE);
             params.setFileTypes(List.of(MEDIA_FILE_TYPE_PHOTO));
+            filter.accept(params);
 
-            CompletableFuture<GetMediaFilesListResults> future = new CompletableFuture<>();
-            msm.getMediaFilesList(params, (error, results) -> {
-                if (error == null || !error.isSuccess()) {
-                    String code = error != null ? String.valueOf(error.getErrorCode()) : "null";
-                    future.completeExceptionally(new SdkBridge.SdkQueryException(
-                            "getMediaFilesList 失败: " + code));
-                    return;
-                }
-                future.complete(results);
-            });
-
-            GetMediaFilesListResults results = SdkBridge.await(future);
+            GetMediaFilesListResults results = awaitMediaList(msm, params);
             if (results == null) {
+                LOG.warn("getMediaFilesList 成功但返回 null 结果，停止扫描：startIndex={}", startIndex);
                 break;
             }
+            platformTotal = Math.max(platformTotal, results.getTotal());
             List<MediaFilesListItemInfoData> list = results.getList();
             if (list == null || list.isEmpty()) {
                 break;
             }
             for (MediaFilesListItemInfoData item : list) {
-                String filePath = item.getFilePath();
-                if (filePath != null && filePath.matches(FOLDER_ID_PATTERN)) {
-                    counts.merge(filePath, 1, Integer::sum);
-                }
+                pathCounts.merge(Objects.toString(item.getFilePath(), ""), 1, Integer::sum);
             }
-            scanned += list.size();
             startIndex += list.size();
-            if (list.size() < MEDIA_QUERY_PAGE_SIZE
-                    || results.getTotal() <= 0
-                    || scanned >= results.getTotal()) {
+            if (list.size() < MEDIA_QUERY_PAGE_SIZE || startIndex >= results.getTotal()) {
                 break;
             }
         }
-
-        if (counts.isEmpty()) {
-            return null;
-        }
-        // 取照片最多的文件夹 id
-        Map.Entry<String, Integer> best = null;
-        for (Map.Entry<String, Integer> e : counts.entrySet()) {
-            if (best == null || e.getValue() > best.getValue()) {
-                best = e;
-            }
-        }
-        LOG.debug("设备照片文件夹统计完成：sn={}, folders={}, best={}({})",
-                task.getSn(), counts, best.getKey(), best.getValue());
-        return new MediaFolderRef(Integer.parseInt(best.getKey()), best.getValue());
+        return new PhotoPathScan(pathCounts, platformTotal);
     }
 
     /**
-     * 按指定过滤条件查询媒体文件夹 id 与照片数.
+     * 有照片但路径全部无法识别时记录告警（附原始 filePath，便于现场排查平台路径格式变化）.
      *
-     * <p>媒体文件 {@code filePath} 即其所属文件夹 id。按 deviceSn + 照片类型
-     * 过滤 {@code getMediaFilesList}，取首条文件的 {@code filePath} 作为文件夹 id，
-     * {@code total} 作为照片数。startTime/endTime 为 0 时不限时间。
-     *
-     * @param msm       MediaServiceModule 实例
-     * @param task      飞行任务（仅用于日志）
-     * @param deviceSn  设备 SN
-     * @param startTime 起始时间（epoch 秒，0 表示不限）
-     * @param endTime   结束时间（epoch 秒，0 表示不限）
-     * @return 文件夹引用（id + 照片数）；无媒体数据时返回 null
+     * @param task   飞行任务（仅用于日志）
+     * @param scan   扫描结果
+     * @param result 解析结果
+     * @return 原样返回 {@code result}
      */
-    private MediaFolderRef queryMediaFolderByParams(MediaServiceModule msm, TaskDetail task,
-                                                    String deviceSn, long startTime, long endTime) {
-        GetMediaFilesListParams params = new GetMediaFilesListParams();
-        params.setDeviceSn(deviceSn);
-        params.setStartIndex(0);
-        params.setPageSize(1);
-        params.setFileTypes(List.of(MEDIA_FILE_TYPE_PHOTO));
-        if (startTime > 0) {
-            params.setStartCreateTime(startTime);
+    private static MediaFolderResult warnIfUnrecognized(TaskDetail task, PhotoPathScan scan,
+                                                        MediaFolderResult result) {
+        if (MediaFolderResolver.REASON_PATH_UNRECOGNIZED.equals(result.unavailableReason())) {
+            LOG.warn("媒体文件 filePath 无法识别为文件夹路径：taskUuid={}, filePaths={}",
+                    task.getUuid(), scan.pathCounts().keySet());
         }
-        if (endTime > 0) {
-            params.setEndCreateTime(endTime);
-        }
+        return result;
+    }
 
+    /**
+     * 调用 SDK {@code getMediaFilesList} 并将异步回调桥接为同步结果.
+     *
+     * <p>统一封装 CompletableFuture + 回调 + {@link SdkBridge#await} 模板，
+     * 供 flight_id / 时间范围 / 设备聚合三条查询路径复用（DRY）。
+     *
+     * @param msm    MediaServiceModule 实例
+     * @param params 媒体列表查询参数
+     * @return 媒体列表结果；SDK 返回 null 结果时为 null
+     */
+    private GetMediaFilesListResults awaitMediaList(MediaServiceModule msm,
+                                                    GetMediaFilesListParams params) {
         CompletableFuture<GetMediaFilesListResults> future = new CompletableFuture<>();
         msm.getMediaFilesList(params, (error, results) -> {
             if (error == null || !error.isSuccess()) {
@@ -424,32 +482,11 @@ public class SdkWaylineService extends WaylineService implements AutoCloseable {
             }
             future.complete(results);
         });
-
-        GetMediaFilesListResults results = SdkBridge.await(future);
-        if (results == null) {
-            LOG.warn("getMediaFilesList 成功但返回 null 结果：taskUuid={}, deviceSn={}",
-                    task.getUuid(), deviceSn);
-            return null;
-        }
-
-        List<MediaFilesListItemInfoData> list = results.getList();
-        if (list == null || list.isEmpty()) {
-            return null;
-        }
-        String filePath = list.get(0).getFilePath();
-        if (filePath == null || !filePath.matches(FOLDER_ID_PATTERN)) {
-            LOG.warn("媒体文件 filePath 非纯数字，跳过：taskUuid={}, filePath={}",
-                    task.getUuid(), filePath);
-            return null;
-        }
-        return new MediaFolderRef(Integer.parseInt(filePath), results.getTotal());
+        return SdkBridge.await(future);
     }
 
-    /** 媒体文件路径正则：纯数字才是文件夹 id（跳过 wayline-* / 多层路径 / 特殊值）. */
-    private static final String FOLDER_ID_PATTERN = "\\d+";
-
-    /** 媒体文件夹引用（id + 照片数）. */
-    private record MediaFolderRef(int folderId, int photoCount) { }
+    /** 照片路径扫描结果（filePath → 照片数，及平台返回的照片总数）. */
+    private record PhotoPathScan(Map<String, Integer> pathCounts, int platformTotal) { }
 
     /**
      * 遍历飞行任务列表，过滤出匹配指定航线且已完成的任务。
@@ -1113,11 +1150,15 @@ public class SdkWaylineService extends WaylineService implements AutoCloseable {
         for (WaylineListItemResult item : items) {
             KmzStats stats = statsByKey.get(
                     kmzStatsCacheKey(item.getWaylineUuid(), item.getUpdatedAt()));
+            String droneTypeKey = Objects.toString(item.getDroneType(), "");
+            String payloadTypeKey = firstOrEmpty(item.getPayloadTypes());
             waylines.add(new WaylineInfo(
                     item.getWaylineUuid(),
                     item.getWaylineName(),
-                    item.getDroneType(),
-                    firstOrEmpty(item.getPayloadTypes()),
+                    DeviceModelMapping.nameOf(droneTypeKey),
+                    DeviceModelMapping.nameOf(payloadTypeKey),
+                    droneTypeKey,
+                    payloadTypeKey,
                     WaylineTypeMapping.labelOf(firstWaylineType(item.getWaylineTypes())),
                     // SDK 返回毫秒时间戳，前端约定秒级
                     item.getUpdatedAt() / MILLIS_PER_SECOND,
@@ -1252,10 +1293,10 @@ public class SdkWaylineService extends WaylineService implements AutoCloseable {
     }
 
     /**
-     * 取航线类型编码列表首个元素。
+     * 取航线类型编码列表的首个编码。
      *
      * @param types 类型编码列表（可能为 null）
-     * @return 首个编码，空列表返回 null
+     * @return 首个编码，null 或空列表返回 null
      */
     private Integer firstWaylineType(List<Integer> types) {
         if (types == null || types.isEmpty()) {

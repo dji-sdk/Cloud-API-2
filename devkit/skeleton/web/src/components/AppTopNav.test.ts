@@ -76,7 +76,7 @@ vi.mock('@/composables/usePaasAvailability', async () => {
 })
 
 /** 不依赖底座的入口，任何探测结果下都应保持可跳转 */
-const PLAIN_PATHS = ['/', '/flight-tasks', '/media', '/flight-areas', '/models']
+const PLAIN_PATHS = ['/', '/fov-demo', '/flight-tasks', '/media', '/flight-areas', '/models']
 
 /** 导航栏的完整渲染顺序（置灰项会被替换为 span，故需按序整体断言） */
 const ALL_PATHS = [
@@ -84,6 +84,7 @@ const ALL_PATHS = [
   '/live-stream',
   '/devices',
   '/cockpit',
+  '/fov-demo',
   '/wayline',
   '/flight-tasks',
   '/media',
@@ -219,6 +220,30 @@ describe('AppTopNav', () => {
 
       expect(wrapper.find('.nav-item--disabled').attributes('title'))
         .toBe('需要底座：http://10.0.0.1 未响应')
+    })
+
+    it('AppTopNav_shouldRenderFovDemoAsRouterLink', () => {
+      const wrapper = mountTopNav()
+
+      const link = wrapper.findAllComponents(RouterLinkStub)
+        .find((item) => String(item.props('to')) === '/fov-demo')
+
+      expect(link).toBeDefined()
+      expect(link?.text()).toContain('SEI视锥')
+    })
+  })
+
+  describe('导航链接拖拽', () => {
+    it('AppTopNav_shouldDisableDrag_whenRenderingNavLinks', () => {
+      const wrapper = mountTopNav()
+
+      const links = wrapper.findAllComponents(RouterLinkStub)
+
+      // <a> 默认可拖：点击时轻微移动鼠标会触发拖拽预览并吞掉 click，需要重复点击才能跳转
+      expect(links.length).toBeGreaterThan(0)
+      links.forEach((link) => {
+        expect(link.attributes('draggable')).toBe('false')
+      })
     })
   })
 })

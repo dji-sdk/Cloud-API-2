@@ -68,6 +68,7 @@ SDK 内部多个组件靠 `<teleport>` 投递到固定选择器，**完整 DOM �
 | `.right-micro-app` -> `.maps-micro-app` -> `.map-app-placeholder` | 三层不能扁平化 |
 | `#map-app-global` | 由 `editor.loadMap()` 接管，不需自行起图 |
 | `editor.mount()` 目标 | 内层 `#uranus-wayline-app` |
+| `#uranus-wayline-app` | 编辑器挂载层，**不得设置 `pointer-events: auto`**；否则会盖住 Cesium 吃掉地图鼠标事件（见下方「必备 CSS」的覆盖层警告） |
 | 所有类名 / ID | 不可更改 |
 
 ### 必备 CSS
@@ -128,6 +129,17 @@ SDK 内部多个组件靠 `<teleport>` 投递到固定选择器，**完整 DOM �
   pointer-events: none;
 }
 ```
+
+**⚠️ 覆盖层必须整层穿透（高频踩坑）**
+
+`#wayline-app-container` 是铺满地图上方的透明覆盖层，它的 `pointer-events: none` **不能删、也不能被覆盖**：
+
+- `pointer-events` 是**可继承属性**。容器设为 `none` 后，内层 `#uranus-wayline-app` 及其子节点默认继承 `none`，鼠标事件穿透到下层 Cesium。
+- **禁止**给 `#uranus-wayline-app` 或任何全屏覆盖层后代补 `pointer-events: auto`。常见错误写法：`#wayline-app-container > #uranus-wayline-app { pointer-events: auto; }`。一旦开启，整层就变成"事件黑洞"，Cesium canvas 收不到点击。
+- 需要响应点击的只有 SDK 自己的工具栏/按钮（例如 `wayline-edit-sdk/index.css` 中的 `.map-action-container` / `.map-switch`，类名随 SDK 版本可能变化），SDK 内部已单独设为 `pointer-events: initial`，集成方**不需要也不应该**再手动开启。
+- 典型症状：**能新建航线**（`create()` 是对话框流程，不依赖地图点击），但**不能编辑航线、不能点地图设置起飞点/航点**；这类问题**不会**抛 `5001 / 6000` 之类错误码，Console 也没有报错，只能靠检查 CSS 定位。
+
+> 对照基准：官方 demo `demo.css` 只在 `#wayline-app-container` 上设 `pointer-events: none`，`#uranus-wayline-app` 没有任何 `pointer-events` 覆盖；`demo.html` 里的 `mount()` 目标就是内层 `#uranus-wayline-app`。
 
 ---
 
@@ -249,6 +261,8 @@ editor.create({ centerPoint: { longitude: 113.9, latitude: 22.6 } })
 | 4 | MappingStripe | 带状航线 |
 | 7 | MappingObject | 贴近摄影航线 |
 | 8 | TargetDetection | AI 巡逻航线 |
+
+> ⚠️ 上表仅适用于编辑器的 `enabledWaylineTypes` 入参。后端 / SDK 航线列表返回的 `waylineTypes` 使用另一套编码（0=航点，1/2=面状，3=带状，4=斜面，5=几何体，7=贴近摄影，8=AI 巡逻），两者不能互相套用（HYAPP-212612）。
 
 ### 限制可选机型 / 负载 `supportedDrones`
 
@@ -521,3 +535,5 @@ editor.render('edit', {
 5. **`loadMap()` 不调则 `render('edit')` 会静默失败**（只派发 `error` code 6002，不抛异常）。
 6. **用户取消创建会 reject**，务必在 `create()` 后挂 `.catch()`。
 7. **碰撞航线返回只发 `collision-back` 不发 `wayline-back`**，两个事件都要监听。
+8. **覆盖层不要设 `pointer-events: auto`**：`#wayline-app-container` 必须保持 `pointer-events: none`，内层 `#uranus-wayline-app` 及其后代继承即可；擅自开启会吃掉 Cesium 的地图鼠标事件（表现为能新建但不能编辑/点点位，且无错误码）。
+9. **编辑器页面禁止调用 `FH2.loadMap()`**：编辑器自带 Cesium 地图（`internal` 模式），挂载容器同为 `#map-app-global`、地图作用域同为 `global`。若同页顺带起 FH2 自己的地图微应用，两者会争抢同一容器与作用域，**后到者顶掉先到者**。首次进入时 SDK bundle（约 16MB）还在下载，FH2 地图先到、编辑器地图后到，看起来正常；**刷新页面后资源命中缓存**，编辑器起图只需约 90ms，而 FH2 起图要等地图配置接口返回，于是 FH2 地图后到，把编辑器的 Cesium canvas 摘出 DOM、尺寸归零 —— `Camera.getPickRay()` 返回 `undefined`，编辑器设置鸟瞰/正交相机时 `setView()` 抛 `TypeError: Cannot read properties of undefined (reading 'origin')`，且该异常发生在 SDK 内部异步链中无人 catch，后续地图操作组件注册中断。**典型表现：刷新页面后 `#add-route` 加点按钮消失，返回列表重进才恢复**（重进时 FH2 已初始化不会再起第二个地图），且无任何 SDK 错误码。若页面仅需 `paas.js` 注入的 `window.URANUS_LANGUAGE`，只做 `initConfig` / `initNotifyCenter`，不要调 `loadMap`。同一约束适用于所有 `internal` 地图模式的自包含 SDK（如 `FlyDataReplay`）。

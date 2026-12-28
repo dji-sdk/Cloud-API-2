@@ -30,7 +30,6 @@ import com.dji.flighthubsdk.bean.DockSupplementLightState;
 import com.dji.flighthubsdk.bean.LiveInfo;
 import com.dji.flighthubsdk.core.Dock;
 import com.dji.flighthubsdk.value.DockCameraPosition;
-import com.dji.flighthubsdk.value.DockCoverMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -41,10 +40,16 @@ import java.util.function.Consumer;
 
 /**
  * fh_dock_control — 远程控制机场设备。
- * <p>操作类型：cover_open / cover_close / charge_start / charge_stop / light_on / light_off / camera_position
+ * <p>操作类型：light_on / light_off / camera_position
  * <p>安全等级：L1（需要 confirm=true）
  * <p>另含订阅类三元组 listen_light_state / events / listen_stop（READ_ONLY，无需 confirm），
  * 用于按 dock_sn 订阅机场补光灯状态变化（channel: supplement_light_state）。
+ *
+ * <p><b>关于舱盖与充断电</b>：cover_open / cover_close / charge_start / charge_stop 四个 action
+ * 仍保留在 Schema 中以维持向后兼容（删除属于破坏性变更，需等 2.0.0），但运行时一律拒绝。
+ * 机场舱盖与充断电只在<b>调试模式</b>下操作，正常运维从不触发，因此统一由
+ * {@code fh_device_debug} 承载：先 {@code open_debug}，再 {@code open_cover} /
+ * {@code open_charge} / {@code close_cover} / {@code close_charge}，最后 {@code close_debug}。
  *
  * @author DJI FlightHub SDK Team
  */
@@ -65,8 +70,34 @@ public class FhDockControlTool extends AbstractMcpTool {
     /** 订阅类三元组动作名常量：停止订阅 */
     private static final String ACTION_LISTEN_STOP = "listen_stop";
 
+    /** 舱盖/充断电动作名：仅调试模式下可执行，需走 fh_device_debug */
+    private static final String ACTION_COVER_OPEN = "cover_open";
+
+    /** 舱盖/充断电动作名：仅调试模式下可执行，需走 fh_device_debug */
+    private static final String ACTION_COVER_CLOSE = "cover_close";
+
+    /** 舱盖/充断电动作名：仅调试模式下可执行，需走 fh_device_debug */
+    private static final String ACTION_CHARGE_START = "charge_start";
+
+    /** 舱盖/充断电动作名：仅调试模式下可执行，需走 fh_device_debug */
+    private static final String ACTION_CHARGE_STOP = "charge_stop";
+
+    /** 补光灯动作名常量 */
+    private static final String ACTION_LIGHT_ON = "light_on";
+
+    /** 补光灯动作名常量 */
+    private static final String ACTION_LIGHT_OFF = "light_off";
+
+    /**
+     * 调试模式专属动作：保留在 Schema 中以维持向后兼容（删除属于破坏性变更，需等 2.0.0），
+     * 但运行时一律拒绝并引导到 fh_device_debug。
+     */
+    private static final List<String> DEBUG_ONLY_ACTIONS = List.of(
+            ACTION_COVER_OPEN, ACTION_COVER_CLOSE, ACTION_CHARGE_START, ACTION_CHARGE_STOP);
+
     private static final List<String> VALID_ACTIONS = List.of(
-            "cover_open", "cover_close", "charge_start", "charge_stop", "light_on", "light_off",
+            ACTION_COVER_OPEN, ACTION_COVER_CLOSE, ACTION_CHARGE_START, ACTION_CHARGE_STOP,
+            ACTION_LIGHT_ON, ACTION_LIGHT_OFF,
             ACTION_CAMERA_POSITION, ACTION_LISTEN_LIGHT_STATE, ACTION_EVENTS, ACTION_LISTEN_STOP);
 
     /** camera_position 动作下 gateway_sn 参数名（机场作为直播网关的 SN） */
@@ -104,6 +135,47 @@ public class FhDockControlTool extends AbstractMcpTool {
     /** events 动作默认读取条数 */
     private static final int DEFAULT_EVENTS_LIMIT = 50;
 
+    // ── 调试模式专属动作的引导常量（fh_device_debug 承接）──
+
+    /** 承接调试模式专属动作的 Tool 名 */
+    private static final String TOOL_DEVICE_DEBUG = "fh_device_debug";
+
+    /** fh_device_debug 动作名：进入调试模式 */
+    private static final String DEBUG_ACTION_OPEN_DEBUG = "open_debug";
+
+    /** fh_device_debug 动作名：退出调试模式 */
+    private static final String DEBUG_ACTION_CLOSE_DEBUG = "close_debug";
+
+    /** fh_device_debug 动作名：打开舱盖 */
+    private static final String DEBUG_ACTION_OPEN_COVER = "open_cover";
+
+    /** fh_device_debug 动作名：关闭舱盖 */
+    private static final String DEBUG_ACTION_CLOSE_COVER = "close_cover";
+
+    /** fh_device_debug 动作名：开始充电 */
+    private static final String DEBUG_ACTION_OPEN_CHARGE = "open_charge";
+
+    /** fh_device_debug 动作名：停止充电 */
+    private static final String DEBUG_ACTION_CLOSE_CHARGE = "close_charge";
+
+    /** fh_device_debug 的机场 SN 参数名（该工具统一用 device_sn 承载机场 SN，无 dock_sn 别名） */
+    private static final String PARAM_DEVICE_SN = "device_sn";
+
+    /** 引导参数中的机场 SN 占位符 */
+    private static final String PARAM_PLACEHOLDER_DOCK_SN = "<dock_sn>";
+
+    /** 调试模式专属动作的错误摘要模板 */
+    private static final String ERROR_DEBUG_ONLY = "Action '%s' is debug-mode only";
+
+    /** 调试模式专属动作的建议文案 */
+    private static final String SUGGESTION_DEBUG_ONLY =
+            "Use fh_device_debug: open_debug -> open_cover/open_charge/close_cover/close_charge -> close_debug.";
+
+    /** 调试模式专属动作的路由纠正提示（≤200 字符，面向 AI） */
+    private static final String HINT_DEBUG_ONLY = "Dock cover and charging are only operated in debug mode, "
+            + "never during normal operation. This tool rejects these actions at runtime; route them through "
+            + "fh_device_debug instead.";
+
     private final SdkService sdkService;
     private final ListenChannelSupport listenSupport;
 
@@ -122,7 +194,7 @@ public class FhDockControlTool extends AbstractMcpTool {
 
     /**
      * 工具级标志返回 false：listen_light_state/events/listen_stop 是只读订阅操作，不应被传输层硬拦截。
-     * cover_open 等控制动作的确认在 execute() 内部通过 requireHumanConfirm() 实现。
+     * 补光灯与相机位置动作的确认在 execute() 内部通过 requireHumanConfirm() 实现。
      */
     @Override
     public boolean requiresHumanConfirmation() {
@@ -130,7 +202,7 @@ public class FhDockControlTool extends AbstractMcpTool {
     }
 
     /**
-     * 机场控制全部是物理硬件操作（开关舱盖、充断电、补光灯），统一按 L1 注册。
+     * 机场控制动作均为物理硬件操作（补光灯、相机位置），统一按 L1 注册。
      *
      * <p>等级同时决定工具级限流的档位：若不覆写，基类默认 L0（300 rpm），
      * 会让这些硬件操作拿到比设计配额表宽 10 倍的配额。
@@ -146,10 +218,13 @@ public class FhDockControlTool extends AbstractMcpTool {
     public Map<String, Object> getToolDefinition() {
         Map<String, Object> def = new LinkedHashMap<>();
         def.put("name", "fh_dock_control");
-        def.put("description", "Remote control dock: open/close cover, start/stop charging, toggle supplement light, "
-                + "or switch the dock gimbal camera position (action=camera_position); L1 operations require "
-                + "confirm=true. Also supports subscribing to supplement-light-state change events per dock "
-                + "(listen_light_state -> events -> listen_stop), which are READ_ONLY and need no confirmation.");
+        def.put("description", "Remote control dock: toggle supplement light, or switch the dock gimbal camera "
+                + "position (action=camera_position); L1 operations require confirm=true. Also supports subscribing "
+                + "to supplement-light-state change events per dock (listen_light_state -> events -> listen_stop), "
+                + "which are READ_ONLY and need no confirmation. NOTE: cover_open/cover_close/charge_start/"
+                + "charge_stop are deprecated here — opening the cover or starting/stopping charging is only done "
+                + "in debug mode. Use fh_device_debug(action='open_debug') first, then open_cover/open_charge/"
+                + "close_cover/close_charge, then action='close_debug'.");
 
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
@@ -160,13 +235,19 @@ public class FhDockControlTool extends AbstractMcpTool {
                 "enum", VALID_ACTIONS,
                 "description", "Control action. camera_position additionally requires gateway_sn and "
                         + "camera_position parameters. "
+                        + "DEBUG-MODE-ONLY, rejected at runtime: cover_open/cover_close/charge_start/"
+                        + "charge_stop — the dock cover and charging are only ever operated in debug mode, "
+                        + "never during normal operation. Use fh_device_debug(action='open_debug') first, "
+                        + "then open_cover/open_charge/close_cover/close_charge, then action='close_debug'. "
                         + "listen_light_state: subscribe to this dock's supplement-light-state change channel | "
                         + "events: poll buffered events for one/all active channels of this dock since a cursor | "
                         + "listen_stop: unsubscribe one/all active channels of this dock"
         ));
         props.put("confirm", Map.of("type", "boolean",
-                "description", "Must be true to execute cover_open/cover_close/charge_start/charge_stop/"
-                        + "light_on/light_off/camera_position. Not required for listen_light_state/events/listen_stop."));
+                "description", "Must be true to execute light_on/light_off/camera_position. "
+                        + "Not required for listen_light_state/events/listen_stop. "
+                        + "The debug-mode-only actions (cover_open/cover_close/charge_start/charge_stop) are "
+                        + "rejected before confirmation, so confirm does not apply to them."));
         props.put("dry_run", Map.of(
                 "type", "boolean",
                 "description", "If true, validate parameters and prerequisites without executing. Returns preview of what would happen."
@@ -233,6 +314,12 @@ public class FhDockControlTool extends AbstractMcpTool {
         // 订阅类 action（READ_ONLY）绕过 dry_run/confirm 流程，单独分发
         if (isSubscriptionAction(action)) {
             return dispatchSubscription(session, dockSn, action, args);
+        }
+
+        // 调试模式专属动作硬拦截：舱盖与充断电只在调试模式下操作，
+        // 在 dry_run 之前执行，避免 dry_run 预览把非法动作包装成"可执行"
+        if (DEBUG_ONLY_ACTIONS.contains(action)) {
+            return debugOnlyResult(action);
         }
 
         // dry_run 模式：参数校验通过，返回预览（无需 confirm）
@@ -437,17 +524,83 @@ public class FhDockControlTool extends AbstractMcpTool {
 
     /**
      * 根据 action 分发到对应的 SDK 方法。
+     *
+     * <p>仅保留补光灯控制：开关舱盖、充断电必须在调试模式下执行，
+     * 统一由 {@code fh_device_debug} 承载，进入本方法前已被 {@link #debugOnlyResult(String)} 拦截。
+     *
+     * @param dock     机场实例
+     * @param action   动作类型
+     * @param callback SDK 回调
      */
     private void dispatchCommand(Dock dock, String action, ResultCallbackWithError callback) {
         switch (action) {
-            case "cover_open" -> dock.getDockControlModule().setDockCoverState(DockCoverMode.OPEN, callback);
-            case "cover_close" -> dock.getDockControlModule().setDockCoverState(DockCoverMode.CLOSE, callback);
-            case "charge_start" -> dock.getDockControlModule().setDockChargeState(true, callback);
-            case "charge_stop" -> dock.getDockControlModule().setDockChargeState(false, callback);
-            case "light_on" -> dock.getDockControlModule().setDockSupplementLightState(true, callback);
-            case "light_off" -> dock.getDockControlModule().setDockSupplementLightState(false, callback);
+            case ACTION_LIGHT_ON -> dock.getDockControlModule().setDockSupplementLightState(true, callback);
+            case ACTION_LIGHT_OFF -> dock.getDockControlModule().setDockSupplementLightState(false, callback);
             default -> throw new IllegalArgumentException("Unsupported action: " + action);
         }
+    }
+
+    // ── 调试模式专属动作拦截 ──
+
+    /**
+     * 构造"调试模式专属动作"的引导响应。
+     *
+     * <p>舱盖与充断电只在调试模式下操作，{@code fh_dock_control} 运行时一律拒绝，
+     * 并通过 {@code hint} / {@code next_steps} 把 AI 引导到 {@code fh_device_debug} 的完整链路。
+     *
+     * @param action 被拒绝的动作名
+     * @return 带路由纠正提示的错误响应
+     */
+    private Map<String, Object> debugOnlyResult(String action) {
+        return errorResultWithHint(
+                String.format(ERROR_DEBUG_ONLY, action),
+                SUGGESTION_DEBUG_ONLY,
+                HINT_DEBUG_ONLY,
+                debugOnlyNextSteps(action));
+    }
+
+    /**
+     * 把调试专属动作映射为 {@code fh_device_debug} 的完整调用链。
+     *
+     * @param action 被拒绝的动作名
+     * @return next_steps 列表（tool / params_hint / when 结构）
+     */
+    private List<Map<String, Object>> debugOnlyNextSteps(String action) {
+        return List.of(
+                debugStep(DEBUG_ACTION_OPEN_DEBUG,
+                        "Enter debug mode first; cover and charge actions are rejected outside it"),
+                debugStep(toDebugAction(action), "Run the equivalent operation in debug mode"),
+                debugStep(DEBUG_ACTION_CLOSE_DEBUG, "Exit debug mode when the operation is done"));
+    }
+
+    /**
+     * 构造单条 next_step（tool / params_hint / when 结构）。
+     *
+     * @param debugAction {@code fh_device_debug} 的动作名
+     * @param when        该步骤的适用场景说明
+     * @return 步骤描述
+     */
+    private Map<String, Object> debugStep(String debugAction, String when) {
+        return Map.of(
+                "tool", TOOL_DEVICE_DEBUG,
+                "params_hint", Map.of(PARAM_DEVICE_SN, PARAM_PLACEHOLDER_DOCK_SN, "action", debugAction),
+                "when", when);
+    }
+
+    /**
+     * 把 {@code fh_dock_control} 的调试专属动作名映射为 {@code fh_device_debug} 的对应动作名。
+     *
+     * @param action {@code fh_dock_control} 动作名
+     * @return {@code fh_device_debug} 动作名
+     */
+    private String toDebugAction(String action) {
+        return switch (action) {
+            case ACTION_COVER_OPEN -> DEBUG_ACTION_OPEN_COVER;
+            case ACTION_COVER_CLOSE -> DEBUG_ACTION_CLOSE_COVER;
+            case ACTION_CHARGE_START -> DEBUG_ACTION_OPEN_CHARGE;
+            case ACTION_CHARGE_STOP -> DEBUG_ACTION_CLOSE_CHARGE;
+            default -> throw new IllegalArgumentException("Unsupported debug-only action: " + action);
+        };
     }
 
     /**

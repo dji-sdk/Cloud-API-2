@@ -40,6 +40,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/devices',         component: DeviceManagerView },
   { path: '/device-manager',  redirect: '/devices' },
   { path: '/cockpit',         component: CockpitView },
+  { path: '/fov-demo',        component: () => import('@/views/FovDemoView.vue') },
   { path: '/wayline',         component: WaylineView },
   { path: '/flight-tasks',    component: FlightTaskView },
   { path: '/flight-tasks/create', component: FlightTaskCreateView },

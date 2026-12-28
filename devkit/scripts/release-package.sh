@@ -70,10 +70,11 @@ for pattern in "${EXCLUDES[@]}"; do
     (cd "${PKG_DIR}" && rm -rf ./$pattern) || true
 done
 
-# docs/superpowers 是各模块（根目录、mcp/、skeleton/ 等）内部的规划工作
-# 留痕（superpowers 技能生成的 plans/specs），与 publish-opensource.sh 的
-# 排除规则保持一致，按目录名递归匹配，不随模块新增而遗漏。
-find "${PKG_DIR}" -type d -path '*/docs/superpowers' -prune -exec rm -rf {} +
+# 所有 docs 目录（根目录 docs/ 及 mcp/、skeleton/、skills/ 等下的 docs/）都
+# 不随源码包分发：其中的截图/示例可能包含真实设备 SN、站点名与账号信息
+# （外发安全审计 H-03）。按目录名递归匹配，不随模块新增而遗漏；产品文档随
+# 交付文档单独提供。
+find "${PKG_DIR}" -type d -name 'docs' -prune -exec rm -rf {} +
 
 # 内部专用 CI 配置/私有化构建镜像定义，各模块（mcp/、skeleton/、fov-demo/、
 # skill-eval/ 等）各有一份，按文件名递归匹配，不随模块新增而遗漏
@@ -104,7 +105,15 @@ grep -rl 'pioneer\.yi' "${PKG_DIR}" 2>/dev/null | while IFS= read -r f; do
 done || true
 
 # 3. 打包并生成 SHA256SUMS
-tar -czf "${ARCHIVE}" -C "${OUT_DIR}" "${PKG_NAME}"
+# 固定 tar 条目 owner/group 为 0，避免对外分发包暴露本机开发者账号与 uid
+# （外发安全审计 L-03）。GNU tar 与 macOS 自带 bsdtar 的参数名不同，按实现选择。
+TAR_OWNER_OPTS=()
+if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+    TAR_OWNER_OPTS=(--owner=0 --group=0 --numeric-owner)
+else
+    TAR_OWNER_OPTS=(--uid 0 --gid 0 --uname root --gname root)
+fi
+tar -czf "${ARCHIVE}" "${TAR_OWNER_OPTS[@]}" -C "${OUT_DIR}" "${PKG_NAME}"
 (cd "${OUT_DIR}" && shasum -a 256 "${PKG_NAME}.tar.gz" > "${PKG_NAME}.tar.gz.sha256")
 
 echo "✅ 打包完成："

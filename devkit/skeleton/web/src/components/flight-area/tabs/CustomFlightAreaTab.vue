@@ -23,6 +23,7 @@ import type { FlightAreaType, FlightAreaStatus } from '@/types/flightArea'
 const store = useFlightAreaStore()
 
 onMounted(() => {
+  store.loadCapabilities()
   store.loadAreas()
 })
 

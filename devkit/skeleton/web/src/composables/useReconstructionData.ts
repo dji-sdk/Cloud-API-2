@@ -19,6 +19,7 @@ import type { WaylineFolder, FlightExecution, WaylineType } from '@/types/recons
 import type { Folder } from '@/types/terra'
 import type { WaylineInfo } from '@/types/wayline'
 import { fetchWaylineList, fetchWaylineExecutions } from '@/api/wayline'
+import { REASON_QUERY_FAILED } from '@/utils/executionAvailability'
 
 const WAYLINE_TYPE_MAP: Record<string, WaylineType> = {
   '面状航线': 'area',
@@ -126,13 +127,21 @@ export function useReconstructionData() {
 
     if (wl.loading) return
 
+    // 已展开则收起（含「含 QUERY_FAILED 而未标记 loaded」的情形，收起后再展开才会重新请求）
+    if (wl.expanded) {
+      wl.expanded = false
+      return
+    }
+
     if (wl.loaded) {
-      wl.expanded = !wl.expanded
+      wl.expanded = true
       return
     }
 
     wl.loading = true
     wl.expanded = true
+    // 存在 QUERY_FAILED 的执行时不标记 loaded，使下次展开重新拉取而不是一直命中失败缓存
+    let hasQueryFailed = false
     try {
       const res = await fetchWaylineExecutions(waylineId)
       wl.executions = res.executions.map((ex) => ({
@@ -144,13 +153,15 @@ export function useReconstructionData() {
         // folderId 为媒体文件夹 id（用于提交）；有 media folder 且含照片才可重建
         folderId: ex.folderId ?? null,
         available: ex.folderId != null && ex.photoCount > 0,
+        unavailableReason: ex.unavailableReason ?? null,
       }))
+      hasQueryFailed = wl.executions.some((e) => e.unavailableReason === REASON_QUERY_FAILED)
     } catch (e) {
       wl.executions = []
       console.error('加载执行列表失败:', e)
     } finally {
       wl.loading = false
-      wl.loaded = true
+      wl.loaded = !hasQueryFailed
     }
   }
 

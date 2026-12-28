@@ -24,9 +24,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.dji.fh.feature.wayline.WaylineInfo;
 import com.dji.fh.feature.wayline.WaylineListResponse;
 import com.dji.fh.feature.wayline.WaylineExecutionsResponse;
 import com.dji.fh.feature.wayline.WaylineProperties;
+import com.dji.fh.feature.wayline.WaylineTypeMapping;
 import com.dji.fh.kernel.spi.query.DeviceQueryService;
 import com.dji.fh.kernel.spi.query.DeviceQueryService.DeviceSnapshot;
 import com.dji.flighthubsdk.FlightHubCallback;
@@ -212,23 +214,25 @@ class SdkWaylineServiceTest {
     }
 
     @Test
-    void listExecutions_shouldQueryMediaByDeviceSnAndTimeRange() {
+    void listExecutions_shouldQueryMediaByFlightId_usingTaskUuid() {
+        // HYAPP-203332：媒体↔任务应按 flight_id（任务 UUID）精确关联，
+        // 不再依赖 deviceSn + 上传时间窗（会因机场延迟上传/设备 SN 口径不一致而漏查）
         TaskDetail task = createTask("task-1", "wl-1", STATUS_SUCCESS, "任务",
                 "4TADL12345678", "2026-04-01T10:00:00Z", "2026-04-01T10:30:00Z");
         stubFlightTaskList(List.of(task), 1);
         stubMediaFileCount(10);
 
-        service.listExecutions("wl-1");
+        WaylineExecutionsResponse resp = service.listExecutions("wl-1");
 
         ArgumentCaptor<GetMediaFilesListParams> captor =
                 ArgumentCaptor.forClass(GetMediaFilesListParams.class);
         verify(mediaServiceModule).getMediaFilesList(captor.capture(), any());
 
         GetMediaFilesListParams captured = captor.getValue();
-        assertThat(captured.getDeviceSn()).isEqualTo("4TADL12345678");
-        assertThat(captured.getStartCreateTime()).isEqualTo(1775037600L);
-        assertThat(captured.getEndCreateTime()).isEqualTo(1775039400L);
-        assertThat(captured.getFlightId()).isEmpty();
+        // 关键：主查询以 flight_id 关联，取值为任务 UUID
+        assertThat(captured.getFlightId()).isEqualTo("task-1");
+        assertThat(resp.executions().get(0).photoCount()).isEqualTo(10);
+        assertThat(resp.executions().get(0).folderId()).isEqualTo(265);
     }
 
     @Test
@@ -311,15 +315,70 @@ class SdkWaylineServiceTest {
     }
 
     @Test
-    void listExecutions_shouldReturnZeroPhotoCount_whenTimeRangeNull() {
+    void listExecutions_shouldResolveCommonFolder_whenFilePathIsMultiLevel() {
+        // HYAPP-220269：平台 filePath 为多级文件夹路径，旧逻辑只认纯数字导致整条执行被判「无媒体」
+        TaskDetail task = createTask("task-1", "wl-1", STATUS_SUCCESS, "带状建模测试",
+                "drone-1", "2026-12-02T06:00:00Z", "2026-12-02T06:12:00Z");
+        stubFlightTaskList(List.of(task), 1);
+        List<String> paths = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            paths.add("165/1274/1275");
+        }
+        paths.add("165/1274/1275/1276");
+        paths.add("165/1274/1275/1276");
+        stubMediaPaths(paths);
+
+        WaylineExecutionsResponse resp = service.listExecutions("wl-1");
+
+        assertThat(resp.executions()).hasSize(1);
+        assertThat(resp.executions().get(0).folderId()).isEqualTo(1275);
+        assertThat(resp.executions().get(0).photoCount()).isEqualTo(10);
+        assertThat(resp.executions().get(0).unavailableReason()).isNull();
+    }
+
+    @Test
+    void listExecutions_shouldReturnPathUnrecognizedReason_whenFilePathInvalid() {
+        // 时间范围为空：flight_id 查到照片但路径无法识别，且无法回退 → 原因应为 PATH_UNRECOGNIZED
         TaskDetail task = createTask("task-1", "wl-1", STATUS_SUCCESS, "任务",
                 "drone-1", null, null);
         stubFlightTaskList(List.of(task), 1);
+        stubMediaPaths(List.of("wayline-abc", "wayline-abc"));
+
+        WaylineExecutionsResponse resp = service.listExecutions("wl-1");
+
+        assertThat(resp.executions().get(0).folderId()).isNull();
+        assertThat(resp.executions().get(0).photoCount()).isEqualTo(2);
+        assertThat(resp.executions().get(0).unavailableReason())
+                .isEqualTo(MediaFolderResolver.REASON_PATH_UNRECOGNIZED);
+    }
+
+    @Test
+    void listExecutions_shouldReturnNoPhotoReason_whenNoMedia() {
+        TaskDetail task = createTask("task-1", "wl-1", STATUS_SUCCESS, "任务",
+                "drone-1", null, null);
+        stubFlightTaskList(List.of(task), 1);
+        stubEmptyMediaList();
+
+        WaylineExecutionsResponse resp = service.listExecutions("wl-1");
+
+        assertThat(resp.executions().get(0).unavailableReason())
+                .isEqualTo(MediaFolderResolver.REASON_NO_PHOTO);
+    }
+
+    @Test
+    void listExecutions_shouldReturnZeroPhotoCount_whenNoMediaAndTimeRangeNull() {
+        // HYAPP-203332：flight_id 查不到媒体，且时间范围为空（无法回退），则照片数为 0、不可重建。
+        TaskDetail task = createTask("task-1", "wl-1", STATUS_SUCCESS, "任务",
+                "drone-1", null, null);
+        stubFlightTaskList(List.of(task), 1);
+        // flight_id 主查询返回空列表 → 时间范围为 null，回退被跳过
+        stubEmptyMediaList();
 
         WaylineExecutionsResponse resp = service.listExecutions("wl-1");
 
         assertThat(resp.executions()).hasSize(1);
         assertThat(resp.executions().get(0).photoCount()).isZero();
+        assertThat(resp.executions().get(0).folderId()).isNull();
     }
 
     @Test
@@ -583,6 +642,39 @@ class SdkWaylineServiceTest {
                 any(FlightHubCallback.GetMediaFilesListCallback.class));
     }
 
+    /**
+     * 按给定 filePath 列表返回一页媒体项（total = 列表长度），模拟平台多级文件夹路径.
+     */
+    private void stubMediaPaths(List<String> filePaths) {
+        doAnswer(invocation -> {
+            FlightHubCallback.GetMediaFilesListCallback cb = invocation.getArgument(1);
+            List<MediaFilesListItemInfoData> items = new java.util.ArrayList<>();
+            for (String path : filePaths) {
+                MediaFilesListItemInfoData item = new MediaFilesListItemInfoData();
+                item.setFilePath(path);
+                items.add(item);
+            }
+            cb.onResult(new FlightHubError(FlightHubSdkErrorCode.SUCCESS),
+                    new GetMediaFilesListResults(items, 1, 0, items.size()));
+            return null;
+        }).when(mediaServiceModule).getMediaFilesList(
+                any(GetMediaFilesListParams.class),
+                any(FlightHubCallback.GetMediaFilesListCallback.class));
+    }
+
+    private void stubEmptyMediaList() {
+        doAnswer(invocation -> {
+            FlightHubCallback.GetMediaFilesListCallback cb = invocation.getArgument(1);
+            FlightHubError error = new FlightHubError(FlightHubSdkErrorCode.SUCCESS);
+            GetMediaFilesListResults results = new GetMediaFilesListResults(
+                    List.of(), 1, 0, 0);
+            cb.onResult(error, results);
+            return null;
+        }).when(mediaServiceModule).getMediaFilesList(
+                any(GetMediaFilesListParams.class),
+                any(FlightHubCallback.GetMediaFilesListCallback.class));
+    }
+
     @Test
     void listWaylines_shouldFillWaypointCountAndDistance_whenDetailAvailable() {
         stubWaylineList(listItem(LISTED_UUID));
@@ -624,13 +716,121 @@ class SdkWaylineServiceTest {
                 any(FlightHubCallback.GetWaylineDetailCallback.class));
     }
 
+    @Test
+    void listWaylines_shouldMapDroneAndPayloadModelNames_whenKnownCodes() {
+        WaylineListItemResult item = listItem(LISTED_UUID);
+        item.setDroneType("0-67-1");              // 清单：pm320
+        item.setPayloadTypes(List.of("0-99-1"));  // 清单：wa345t
+        stubWaylineList(item);
+        stubWaylineDetail(true);
+
+        WaylineListResponse resp = service.listWaylines(1, 10, null, null, null);
+
+        assertThat(resp.waylines().get(0).droneType()).isEqualTo("pm320");
+        assertThat(resp.waylines().get(0).payloadType()).isEqualTo("wa345t");
+    }
+
+    @Test
+    void listWaylines_shouldPassThroughRawCode_whenModelCodeNotInDictionary() {
+        WaylineListItemResult item = listItem(LISTED_UUID);
+        item.setDroneType("0-67-1");                 // 已收录 → pm320
+        item.setPayloadTypes(List.of("1-65533-0"));  // 清单未覆盖的负载族 → 原样透传
+        stubWaylineList(item);
+        stubWaylineDetail(true);
+
+        WaylineListResponse resp = service.listWaylines(1, 10, null, null, null);
+
+        assertThat(resp.waylines().get(0).droneType()).isEqualTo("pm320");
+        assertThat(resp.waylines().get(0).payloadType()).isEqualTo("1-65533-0");
+    }
+
+    @Test
+    void listWaylines_shouldExposeRawModelCodes_whenNamesAreMapped() {
+        // 可读名仅用于展示，筛选必须用原始三段码，否则 SDK 匹配不到（payload_type=EA340T 查不到数据）
+        WaylineListItemResult item = listItem(LISTED_UUID);
+        item.setDroneType("0-67-1");
+        item.setPayloadTypes(List.of("1-122-2"));
+        stubWaylineList(item);
+        stubWaylineDetail(true);
+
+        WaylineInfo wayline = service.listWaylines(1, 10, null, null, null).waylines().get(0);
+
+        assertThat(wayline.droneType()).isEqualTo("pm320");
+        assertThat(wayline.payloadType()).isEqualTo("EA340T");
+        assertThat(wayline.droneTypeKey()).isEqualTo("0-67-1");
+        assertThat(wayline.payloadTypeKey()).isEqualTo("1-122-2");
+    }
+
+    @Test
+    void listWaylines_shouldReturnEmptyModelCodes_whenSdkFieldsMissing() {
+        WaylineListItemResult item = listItem(LISTED_UUID);
+        item.setDroneType(null);
+        item.setPayloadTypes(List.of());
+        stubWaylineList(item);
+        stubWaylineDetail(true);
+
+        WaylineInfo wayline = service.listWaylines(1, 10, null, null, null).waylines().get(0);
+
+        assertThat(wayline.droneTypeKey()).isEmpty();
+        assertThat(wayline.payloadTypeKey()).isEmpty();
+    }
+
+    @Test
+    void listWaylines_shouldPassRawCodesToSdk_whenFilterGiven() {
+        stubWaylineList(listItem(LISTED_UUID));
+        stubWaylineDetail(true);
+
+        service.listWaylines(1, 10, "0-67-1", "1-122-2", null);
+
+        ArgumentCaptor<GetWaylineListParam> captor = ArgumentCaptor.forClass(GetWaylineListParam.class);
+        verify(waylineManageModule).getWaylineList(captor.capture(),
+                any(FlightHubCallback.GetWaylineListCallback.class));
+        assertThat(captor.getValue().getDroneTypes()).containsExactly("0-67-1");
+        assertThat(captor.getValue().getPayloadTypes()).containsExactly("1-122-2");
+    }
+
+    @Test
+    void listWaylines_shouldReturnStripLabel_whenWaylineTypesIsMappingStrip() {
+        // HYAPP-212612：SDK 对带状航线返回 [3]，应显示为带状航线而非几何体航线
+        stubWaylineList(listItem(LISTED_UUID, List.of(3)));
+        stubWaylineDetail(true);
+
+        WaylineListResponse resp = service.listWaylines(1, 10, null, null, null);
+
+        assertThat(resp.waylines().get(0).waylineType()).isEqualTo("带状航线");
+    }
+
+    @Test
+    void listWaylines_shouldUseFirstType_whenWaylineTypesHasMultipleValues() {
+        stubWaylineList(listItem(LISTED_UUID, List.of(4, 0)));
+        stubWaylineDetail(true);
+
+        WaylineListResponse resp = service.listWaylines(1, 10, null, null, null);
+
+        assertThat(resp.waylines().get(0).waylineType()).isEqualTo("斜面航线");
+    }
+
+    @Test
+    void listWaylines_shouldReturnUnknownLabel_whenWaylineTypesIsNull() {
+        stubWaylineList(listItem(LISTED_UUID, null));
+        stubWaylineDetail(true);
+
+        WaylineListResponse resp = service.listWaylines(1, 10, null, null, null);
+
+        assertThat(resp.waylines().get(0).waylineType()).isEqualTo(WaylineTypeMapping.UNKNOWN_LABEL);
+    }
+
     private static WaylineListItemResult listItem(String uuid) {
+        return listItem(uuid, List.of(0));
+    }
+
+    private static WaylineListItemResult listItem(String uuid, List<Integer> waylineTypes) {
         WaylineListItemResult item = new WaylineListItemResult();
         item.setWaylineUuid(uuid);
         item.setWaylineName("航线-" + uuid);
         item.setDroneType("0-89-0");
         item.setPayloadTypes(List.of("81-0-0"));
-        item.setWaylineTypes(List.of(0));
+        item.setWaylineTypes(waylineTypes);
         item.setUpdatedAt(LISTED_UPDATED_AT_MILLIS);
         return item;
     }

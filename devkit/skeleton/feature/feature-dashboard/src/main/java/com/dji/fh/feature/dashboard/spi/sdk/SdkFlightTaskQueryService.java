@@ -103,8 +103,12 @@ public class SdkFlightTaskQueryService implements FlightTaskQueryService {
      * <p>参照协议任务状态枚举（message.h:1401, value.h:694-702）：
      * 0=待开始, 1=启动失败, 2=执行中, 3=已暂停, 4=已终止,
      * 5=成功, 6=已挂起, 7=超时, 8=部分执行, 9=准备中, 10=起飞排队中。
-     * 6 为协议允许下发暂停类状态，前端统一呈现"已暂停"；
-     * 7/8 属于终态失败；9（PREPARING）/ 10（QUEUED）是执行前置阶段，
+     *
+     * <p>3（Paused，飞行中暂停）与 6（Suspended，挂起）必须分开：平台只有 6 能通过
+     * 状态接口解除挂起，3 不在解除挂起白名单内（HYAPP-201219）。历史上二者统一映射为
+     * PAUSED，导致「恢复」按钮对飞行中暂停的任务必然失败。
+     *
+     * <p>7/8 属于终态失败；9（PREPARING）/ 10（QUEUED）是执行前置阶段，
      * 平台会在 begin_at 之前数小时就置为 9，若与 2 一同呈现为"执行中"
      * 会让用户以为无人机已经在飞，故独立成两个状态。
      */
@@ -115,7 +119,7 @@ public class SdkFlightTaskQueryService implements FlightTaskQueryService {
             Map.entry(3, "PAUSED"),
             Map.entry(4, "CANCELLED"),
             Map.entry(5, "SUCCESS"),
-            Map.entry(6, "PAUSED"),
+            Map.entry(6, "SUSPENDED"),
             Map.entry(7, "FAILED"),
             Map.entry(8, "FAILED"),
             Map.entry(9, "PREPARING"),

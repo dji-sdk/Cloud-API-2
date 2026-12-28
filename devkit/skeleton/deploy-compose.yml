@@ -59,11 +59,22 @@ services:
       FH_CHAT_MCP_AUTH_TOKEN: ${FH_CHAT_MCP_AUTH_TOKEN:-}
       FH_CHAT_RAG_ENABLED: ${FH_CHAT_RAG_ENABLED:-false}
       FH_CHAT_PROVIDER: ${FH_CHAT_PROVIDER:-openai}
-      SPRING_AI_ANTHROPIC_CHAT_OPTIONS_MODEL: ${SPRING_AI_ANTHROPIC_CHAT_OPTIONS_MODEL:-deepseek-v4-flash-private}
-      SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL: ${SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL:-deepseek-v4-flash-private}
+      FH_CHAT_MODEL: ${FH_CHAT_MODEL:-}
+      FH_CHAT_LIGHT_MODEL: ${FH_CHAT_LIGHT_MODEL:-}
+      SPRING_AI_ANTHROPIC_CHAT_OPTIONS_MODEL: ${SPRING_AI_ANTHROPIC_CHAT_OPTIONS_MODEL:-${FH_CHAT_MODEL:-your-model-name}}
+      SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL: ${SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL:-${FH_CHAT_MODEL:-your-model-name}}
       LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_AI: ${LOGGING_LEVEL_SPRING_AI:-INFO}
       LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB_CLIENT: ${LOGGING_LEVEL_WEB_CLIENT:-INFO}
       FH_USER_REGISTRATION_ENABLED: ${FH_USER_REGISTRATION_ENABLED:-false}
+      # 媒体代理回源对象存储（:30802）的受信 CA：私有化部署用自签 CA 签发，JVM 默认信任库不认得，
+      # 不配置时 /media/{id}/content 会因 PKIX 握手失败返回 502（照片/视频无法预览）。
+      # MEDIA_PROXY_CA_FILE 填宿主机上的 CA 证书（PEM），compose 自动挂进容器并追加信任（不是 trust-all）；
+      # 留空则挂 /dev/null 且路径置空，行为与原先完全一致。
+      FH_SKELETON_FEATURE_MEDIA_PROXY_TRUSTED_CERT_PATH: ${MEDIA_PROXY_CA_FILE:+/etc/fh-skeleton/media-proxy-ca.pem}
+      # 设备库查询复用已挂载 CA；可单独指定容器内的可信证书路径。
+      FH_SKELETON_FEATURE_DASHBOARD_INVENTORY_TRUSTED_CERT_PATH: ${FH_SKELETON_FEATURE_DASHBOARD_INVENTORY_TRUSTED_CERT_PATH:-${FH_SKELETON_SDK_SSL_CA_PATH:-${MEDIA_PROXY_CA_FILE:+/etc/fh-skeleton/media-proxy-ca.pem}}}
+    volumes:
+      - ${MEDIA_PROXY_CA_FILE:-/dev/null}:/etc/fh-skeleton/media-proxy-ca.pem:ro
     depends_on:
       mysql:
         condition: service_healthy
@@ -87,7 +98,7 @@ services:
       VITE_FH2_ASSET_HOST: ${VITE_FH2_ASSET_HOST:-}
       VITE_FH2_BASE_URL: ${VITE_FH2_BASE_URL:-}
       VITE_FH2_WSS_URL: ${VITE_FH2_WSS_URL:-}
-      # 上游 TLS 校验：默认 on（fail-closed，安全审计 CICD-09）；现场自签名证书需显式设 off，
+      # 上游 TLS 校验：默认 on（fail-closed）；现场自签名证书需显式设 off，
       # 或挂载内网 CA 并用 FH2_PROXY_SSL_CA 指定
       FH2_PROXY_SSL_VERIFY: ${FH2_PROXY_SSL_VERIFY:-on}
       FH2_PROXY_SSL_CA: ${FH2_PROXY_SSL_CA:-}

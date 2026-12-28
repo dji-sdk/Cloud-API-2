@@ -69,16 +69,18 @@ public class SdkMediaService extends MediaService {
     }
 
     @Override
-    public MediaListResponse listFiles(String deviceSn, String fileType,
+    public MediaListResponse listFiles(String deviceSn, String flightId, String fileType,
                                        String startTime, String endTime,
                                        int startIndex, int pageSize) {
         MediaServiceModule msm = requireMediaServiceModule();
         int effectivePageSize = clampPageSize(pageSize);
+        int offset = Math.max(startIndex, 0);
 
         GetMediaFilesListParams req = new GetMediaFilesListParams();
         req.setDeviceSn(deviceSn != null ? deviceSn : "");
+        req.setFlightId(normalizeFlightId(flightId));
         req.setFileTypes(buildSdkFileTypes(fileType));
-        req.setStartIndex(Math.max(startIndex, 0));
+        req.setStartIndex(offset);
         req.setPageSize(effectivePageSize);
         req.setStartCreateTime(parseStartTimeToEpochSeconds(startTime));
         req.setEndCreateTime(parseEndTimeToEpochSeconds(endTime));
@@ -97,10 +99,11 @@ public class SdkMediaService extends MediaService {
             GetMediaFilesListResults results = SdkBridge.await(future);
             List<MediaFileInfo> files = mapToMediaFileInfoList(results);
             int total = results.getTotal();
-            boolean hasMore = results.getNextIndex() > 0 && results.getNextIndex() < total;
+            boolean hasMore = computeHasMore(offset, files.size(), total);
 
-            LOG.info("SDK 媒体列表查询完成：total={}, returned={}", total, files.size());
-            return new MediaListResponse(files, total, startIndex, effectivePageSize, hasMore);
+            LOG.info("SDK 媒体列表查询完成：total={}, returned={}, hasMore={}",
+                    total, files.size(), hasMore);
+            return new MediaListResponse(files, total, offset, effectivePageSize, hasMore);
         } catch (SdkBridge.SdkQueryException e) {
             LOG.error("SDK 媒体列表查询失败", e);
             throw e;
@@ -171,6 +174,32 @@ public class SdkMediaService extends MediaService {
             throw new IllegalStateException("MediaServiceModule 不可用");
         }
         return msm;
+    }
+
+    /**
+     * 规范化飞行任务 ID 过滤条件：去除首尾空白，空值统一为空串（SDK 约定空串表示不过滤）。
+     *
+     * @param flightId 前端传入的飞行任务 ID，可为 null
+     * @return 传给 SDK 的 flightId，不过滤时为空串
+     */
+    static String normalizeFlightId(String flightId) {
+        return flightId == null ? "" : flightId.trim();
+    }
+
+    /**
+     * 计算是否还有下一页。
+     *
+     * <p>判据为「当前页起始偏移 + 本页实际返回条数 &lt; 总数」。刻意不使用 SDK 的
+     * {@code nextIndex}：部分平台版本在尾页边界会返回 0 或 total，导致仍有剩余数据时
+     * 被误判为无更多（HYAPP-203337）。
+     *
+     * @param startIndex    当前页起始偏移（非负）
+     * @param returnedCount 本页实际返回条数
+     * @param total         满足过滤条件的总记录数
+     * @return true 表示还有下一页
+     */
+    static boolean computeHasMore(int startIndex, int returnedCount, int total) {
+        return startIndex + returnedCount < total;
     }
 
     /**

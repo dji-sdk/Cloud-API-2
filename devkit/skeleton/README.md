@@ -6,8 +6,8 @@
 
 | 层级 | 技术 | 版本 |
 |------|------|------|
-| 后端框架 | Spring Boot | 3.4.1 |
-| AI 集成 | Spring AI | 1.1.8 |
+| 后端框架 | Spring Boot | 4.2.1 |
+| AI 集成 | Spring AI | 2.1.1 |
 | 数据库 | MySQL + Spring Data JPA | — |
 | 前端框架 | Vue 3 + TypeScript + Vite | — |
 | Java | JDK 17+ | — |
@@ -46,19 +46,19 @@ skeleton/
 - Maven 3.8+
 - Node.js 18+（前端）
 - MySQL 8.0+（可用 Docker 替代）
-- **私有 SDK JAR**（宿主机上的任何本地 Maven 构建都需要，包括默认 Mock 构建；Docker Compose 方式在镜像内自动安装，宿主机无需执行此步）：`../libs/{amd64,arm64}/flight-hub-sdk-3.3.7.jar` 不在任何远端仓库，
+- **私有 SDK JAR**（宿主机上的任何本地 Maven 构建都需要，包括默认 Mock 构建；Docker Compose 方式在镜像内自动安装，宿主机无需执行此步）：`../libs/{amd64,arm64}/flight-hub-sdk-3.4.0.jar` 不在任何远端仓库，
   feature 模块的 `spi/sdk` 实现类在编译期依赖它，首次构建前按架构安装到本地 Maven 仓库（详见 [../libs/README.md](../libs/README.md)）：
   ```bash
   cd skeleton
   mvn install:install-file \
-    -Dfile=../libs/amd64/flight-hub-sdk-3.3.7.jar \
+    -Dfile=../libs/amd64/flight-hub-sdk-3.4.0.jar \
     -DgroupId=com.dji.flighthubsdk \
     -DartifactId=flight-hub-sdk \
-    -Dversion=3.3.7 \
+    -Dversion=3.4.0 \
     -Dpackaging=jar \
     --settings ../config/settings.xml
   ```
-  > arm64 开发机把 `-Dfile` 换成 `../libs/arm64/flight-hub-sdk-3.3.7.jar`。
+  > arm64 开发机把 `-Dfile` 换成 `../libs/arm64/flight-hub-sdk-3.4.0.jar`。
 
 ### 方式一：Docker Compose（推荐）
 
@@ -177,6 +177,14 @@ Mock 模式下返回模拟设备数据，生产模式自动对接 DJI Cloud API 
 - **RAG 知识库**：自动加载 `chat-docs/` 下的文档作为上下文
 
 详细使用指南参见 `docs/user-guide/使用说明文档.md`。
+
+### feature-fov-demo：FHSDK 培训 Demo
+
+- 后端：`feature/feature-fov-demo`
+- 前端：`fov-demo-web`（同源部署在 `/fov-demo/`）
+- 能力：设备选择、OSD/SEI 遥测、Oryx 直播、DRC 杆量、云台复位
+- 仅在 `fh.skeleton.sdk.mode=sdk` 时装配；mock 模式不加载
+- 详细说明见 `docs/fov-demo/README.md`
 
 ## 前端说明
 

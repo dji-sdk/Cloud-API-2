@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatDateTime } from '@/utils/format'
+import { describeUnavailable } from '@/utils/executionAvailability'
 import type { WaylineFolder } from '@/types/reconstruction'
 import { ChevronRight, MapPin, Folder, Loader } from 'lucide-vue-next'
 
@@ -87,8 +88,12 @@ function toggle() {
           />
           <Folder :size="14" class="folder-icon" />
           <span class="exec-name">{{ exec.name }}</span>
-          <span v-if="exec.available === false" class="exec-unavailable" title="该执行无可用媒体文件夹，无法重建">
-            无媒体
+          <span
+            v-if="exec.available === false"
+            class="exec-unavailable"
+            :title="describeUnavailable(exec.unavailableReason).tip"
+          >
+            {{ describeUnavailable(exec.unavailableReason).label }}
           </span>
         </label>
       </template>

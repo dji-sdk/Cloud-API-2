@@ -28,6 +28,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useFH2Config } from '@/composables/useFH2Config'
 import { useSDKLoader } from '@/composables/useSDKLoader'
 import { ensureFH2Init } from '@/composables/useFH2'
+import { buildWaylineEditorOptions } from '@/composables/useWaylineEditorOptions'
 import { injectLink, injectScriptUMD } from '@/utils/sdk'
 import { formatPaasResourceErrorMessage } from '@/utils/paasMessages'
 import SDKLoadingMask from '@/components/SDKLoadingMask.vue'
@@ -70,37 +71,9 @@ async function loadEditorSDK(cfg: ReturnType<typeof useFH2Config>): Promise<Wayl
     )
   }
 
-  // 鉴权配置：api 和 ws 共用同一 auth 对象（对齐 demo.html）
-  const auth = {
-    authKeys: ['X-User-Token', ...(cfg.sdkAuthKey ? [cfg.sdkAuthKey] : [])],
-    headers: () => ({
-      'X-User-Token': localStorage.getItem('x-user-token') ?? '',
-      ...(cfg.sdkAuthKey ? { [cfg.sdkAuthKey]: cfg.sdkAuthValue } : {}),
-    }),
-  }
-
-  return new window.WaylineEditor({
-    hostUrl: cfg.address,
-    api: {
-      baseUrl: `${cfg.baseUrl}/gateway`,
-      auth,
-    },
-    ws: { url: cfg.wssUrl, auth },
-    // 关键：WASM 运行时依赖（PPE/WPMZ 等）资源 base。
-    // 不传则默认从 wayline-edit-sdk 自身目录加载，FH2 服务器该目录缺失会 load failed。
-    runtimeDepsBasePath: `${cfg.address}/paasjs-demo/sdk-runtime`,
-    map: {
-      mode: 'internal',
-      env: {
-        cesiumBaseUrl: `${cfg.address}/paasjs-demo/sdk-runtime/cesium/`,
-        terrainKey: '',
-        featureGateway: [],
-      },
-    },
-    oss: { objectKeyPrefix: 'skeleton_wayline' },
-    features: { thirdPartyAlgo: true },
-    locale: { language: 'zh' },
-  })
+  // messages 透传 paas.js（ensureFH2Init 已加载）注入的 window.URANUS_LANGUAGE，
+  // 缺失会导致左侧面板字段原样显示 i18n key 并溢出（HYAPP-203333）。
+  return new window.WaylineEditor(buildWaylineEditorOptions(cfg, window.URANUS_LANGUAGE))
 }
 
 /** 注册路由相关事件（须在 loadMap/mount 之前注册，确保任何阶段错误都能收到）。 */
@@ -187,6 +160,9 @@ async function initEditor(): Promise<void> {
   initInProgress = true
   try {
     const cfg = useFH2Config()
+    // 只初始化 paas.js（为了 window.URANUS_LANGUAGE），不调用 ensureFH2Map：
+    // 编辑器 SDK 自带 Cesium 地图且同样挂 #map-app-global，起 FH2 地图会与它
+    // 争抢容器/global 作用域，刷新页面时顶掉编辑器地图（详见 useFH2.ts 说明）。
     await ensureFH2Init()
     editor = await loadEditorSDK(cfg)
     // 错误事件须在 loadMap/mount 之前注册，确保任何阶段的错误都能收到

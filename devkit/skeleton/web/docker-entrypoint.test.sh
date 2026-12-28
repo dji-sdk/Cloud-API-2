@@ -88,8 +88,10 @@ test_entrypoint_injection() {
   sed 's|^exec nginx -g .*|nginx -t|' "$ENTRYPOINT" > "$tmp_entry"
 
   # 容器内：铺底 nginx.conf → 跑 entrypoint 注入 → 输出残留占位符数、子协议头、TLS 校验策略与 nginx -t 结果
+  # --add-host 必须覆盖 nginx.conf 里所有 proxy_pass 的服务名（skeleton / oryx），
+  # 否则 nginx -t 会因 "host not found in upstream" 失败，把注入问题误判成语法错误。
   run_case() {
-    docker run --rm --add-host skeleton:127.0.0.1 \
+    docker run --rm --add-host skeleton:127.0.0.1 --add-host oryx:127.0.0.1 \
       -v "${NGINX_CONF_SRC}:/seed/nginx.conf:ro" \
       -v "${tmp_entry}:/seed/entry.sh:ro" \
       -e VITE_FH2_ADDRESS='https://192.0.2.10' -e VITE_FH2_PORT='30812' \
@@ -108,7 +110,7 @@ test_entrypoint_injection() {
         nt_ok=no
         if grep -q "test is successful" /tmp/nt.log; then
           nt_ok=yes
-        elif grep -q "ERROR: FH2_PROXY_SSL_VERIFY" /tmp/nt.log; then
+        elif grep -q "^ERROR: " /tmp/nt.log; then
           nt_ok=fail_closed
         fi
         printf "residual=%s subproto=%s verify=%s ca=%s nt=%s\n" \
@@ -143,17 +145,19 @@ test_entrypoint_injection() {
   assert_eq 'D CA文件缺失：回退系统信任库+保持verify=on+语法通过' \
     'residual=0 subproto=no verify=on ca=yes nt=yes' "$out_d"
 
-  # CASE E：系统信任库也不可用 → 无法安全校验，FAIL-CLOSED 拒绝启动（安全审计 CICD-09）
+  # CASE E：系统信任库也不可用 → 无法安全校验，FAIL-CLOSED 拒绝启动
   out_e="$(run_case \
     -e FH2_PROXY_SSL_VERIFY='on' \
     -e FH2_SYSTEM_CA_BUNDLE='/nonexistent/system-bundle.crt')"
-  assert_eq 'E 可信CA完全不可用：fail-closed 拒绝启动' \
-    'residual=0 subproto=no verify=on ca=no nt=fail_closed' "$out_e"
+  # fail-closed 在占位符替换之前就 exit，故 conf 里 __FH2 占位符仍是原始数量、
+  # verify 字段读不到 —— 这里只断言真正关心的行为：拒绝启动 + 不下发子协议头。
+  assert_contains 'E 可信CA完全不可用：fail-closed 拒绝启动' "$out_e" 'nt=fail_closed'
+  assert_contains 'E fail-closed 时不下发子协议头' "$out_e" 'subproto=no'
 
   # CASE F：非法 FH2_PROXY_SSL_VERIFY 值 → FAIL-CLOSED 拒绝启动
   out_f="$(run_case -e FH2_PROXY_SSL_VERIFY='abc')"
-  assert_eq 'F 非法verify值（abc）：fail-closed 拒绝启动' \
-    'residual=0 subproto=no verify=on ca=no nt=fail_closed' "$out_f"
+  assert_contains 'F 非法verify值（abc）：fail-closed 拒绝启动' "$out_f" 'nt=fail_closed'
+  assert_contains 'F fail-closed 时不下发子协议头' "$out_f" 'subproto=no'
 
   # CASE G：显式 off → 不校验上游证书（兼容现场自签名）+ 语法通过
   out_g="$(run_case -e FH2_PROXY_SSL_VERIFY='off')"
@@ -224,12 +228,82 @@ test_cache_policy() {
   assert_no_cache_location '裸机 skeleton-ui.conf' "$(cat "$BARE_METAL_CONF_SRC")"
 }
 
+# ── 测试 6：原生 HTTPS 监听（需 docker + openssl）────────────────────────
+# 镜像内不带证书，只有部署侧挂载了证书才生成 TLS server —— 否则 nginx -t 会因
+# ssl_certificate 缺失失败、容器 CrashLoop。此用例同时锁住幂等性：
+# docker compose restart 复用同一可写层，重复追加会导致 duplicate listen。
+test_native_tls() {
+  echo '[6] 原生 HTTPS 监听（挂载证书才生成）'
+
+  if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+    echo '  ⏭️  docker 不可用，跳过原生 HTTPS 校验'
+    return 0
+  fi
+  if ! command -v openssl >/dev/null 2>&1; then
+    echo '  ⏭️  openssl 不可用，跳过原生 HTTPS 校验'
+    return 0
+  fi
+
+  tls_dir="$(mktemp -d)"
+  openssl req -x509 -newkey rsa:2048 -nodes -subj '/CN=localhost' -days 1 \
+    -keyout "$tls_dir/tls.key" -out "$tls_dir/tls.crt" >/dev/null 2>&1
+
+  tmp_entry="$(mktemp)"
+  sed 's|^exec nginx -g .*|nginx -t|' "$ENTRYPOINT" > "$tmp_entry"
+
+  # run_tls <证书目录，空表示不挂载> <是否连跑两次：1/0>
+  # 输出：listens=<TLS server 个数> residual=<未替换占位符数>
+  #       logs=<脱敏 access_log 行数，明文+TLS 各 1 行> nt=<nginx -t 是否通过>
+  run_tls() {
+    cert_dir="$1"
+    twice="$2"
+    cert_mount=""
+    [ -n "$cert_dir" ] && cert_mount="-v ${cert_dir}:/etc/nginx/tls:ro"
+
+    # shellcheck disable=SC2086
+    docker run --rm --add-host skeleton:127.0.0.1 --add-host oryx:127.0.0.1 \
+      -v "${NGINX_CONF_SRC}:/seed/nginx.conf:ro" \
+      -v "${tmp_entry}:/seed/entry.sh:ro" \
+      $cert_mount \
+      -e VITE_FH2_ADDRESS='https://192.0.2.10' -e VITE_FH2_PORT='30812' \
+      -e TWICE="$twice" -e SKEL_TLS_PORT='8443' \
+      nginx:alpine sh -c '
+        mkdir -p /etc/nginx/conf.d
+        cp /seed/nginx.conf /etc/nginx/conf.d/default.conf
+        sh /seed/entry.sh >/tmp/tls.log 2>&1
+        if [ "$TWICE" = "1" ]; then sh /seed/entry.sh >/tmp/tls.log 2>&1; fi
+        listens=$(grep -c "listen 8443 ssl" /etc/nginx/conf.d/default.conf || true)
+        residual=$(grep -c "__SKEL_TLS" /etc/nginx/conf.d/default.conf || true)
+        # 明文 server 固定 1 行；生成 TLS server 后应为 2 行 —— 少 1 行说明 TLS 层会明文记录 ?token=
+        logs=$(grep -c "access_log /var/log/nginx/access.log sanitized" /etc/nginx/conf.d/default.conf || true)
+        nt=no
+        grep -q "test is successful" /tmp/tls.log && nt=yes
+        printf "listens=%s residual=%s logs=%s nt=%s\n" "$listens" "$residual" "$logs" "$nt"
+      '
+  }
+
+  # CASE A：未挂载证书 → 不生成 TLS server，语法通过（与原行为一致）
+  assert_eq 'A 未挂证书：不生成 TLS + 语法通过' \
+    'listens=0 residual=0 logs=1 nt=yes' "$(run_tls '' 0)"
+
+  # CASE B：挂载证书 → 生成 1 个 TLS server 且占位符全部替换、脱敏日志生效、语法通过
+  assert_eq 'B 挂证书：生成 TLS + 占位符清空 + 脱敏日志 + 语法通过' \
+    'listens=1 residual=0 logs=2 nt=yes' "$(run_tls "$tls_dir" 0)"
+
+  # CASE C：entrypoint 连跑两次（restart 场景）→ 仍只有 1 个 TLS server（幂等）
+  assert_eq 'C 重复执行：TLS server 不重复追加（幂等）' \
+    'listens=1 residual=0 logs=2 nt=yes' "$(run_tls "$tls_dir" 1)"
+
+  rm -rf "$tls_dir" "$tmp_entry"
+}
+
 echo '=== docker-entrypoint.sh 注入逻辑测试 ==='
 test_subproto_encoding
 test_microapp_location
 test_mock_debug_panel_default
 test_cache_policy
 test_entrypoint_injection
+test_native_tls
 
 echo '==========================================='
 printf '通过 %s，失败 %s\n' "$PASS" "$FAIL"

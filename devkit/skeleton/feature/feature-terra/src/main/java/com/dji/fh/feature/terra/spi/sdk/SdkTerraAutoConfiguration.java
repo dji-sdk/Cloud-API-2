@@ -17,7 +17,9 @@
 package com.dji.fh.feature.terra.spi.sdk;
 
 import com.dji.fh.feature.terra.MediaUrlCache;
+import com.dji.fh.feature.terra.TerraGatewayProperties;
 import com.dji.fh.feature.terra.TerraService;
+import com.dji.fh.feature.terra.TileGatewayClient;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -52,13 +54,27 @@ public class SdkTerraAutoConfiguration {
     /**
      * 注册 SDK 模式下的 {@link TerraService} 实现。
      *
-     * @param mediaUrlCache   媒体 URL 缓存（由 TerraAutoConfiguration 提供）
-     * @param folderListCache 文件夹列表缓存
+     * @param mediaUrlCache     媒体 URL 缓存（由 TerraAutoConfiguration 提供）
+     * @param folderListCache   文件夹列表缓存
+     * @param tileGatewayClient 瓦片读取链接网关客户端
      * @return SdkTerraService 实例
      */
     @Bean
     public TerraService terraService(final MediaUrlCache mediaUrlCache,
-                                     final FolderListCache folderListCache) {
-        return new SdkTerraService(mediaUrlCache, folderListCache);
+                                     final FolderListCache folderListCache,
+                                     final TileGatewayClient tileGatewayClient) {
+        return new SdkTerraService(mediaUrlCache, folderListCache, tileGatewayClient);
+    }
+
+    /**
+     * 注册向平台网关换取瓦片读取链接的客户端.
+     *
+     * @param properties 网关配置（地址为空时客户端不可用，瓦片代理回退为不签名直读）
+     * @return TileGatewayClient 实例
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public TileGatewayClient tileGatewayClient(final TerraGatewayProperties properties) {
+        return new TileGatewayClient(properties);
     }
 }

@@ -37,7 +37,8 @@ export interface UserInfo {
   email: string | null
   emailVerified: boolean
   status: string
-  createdAt: string | null
+  /** 注册时间（Unix 秒） */
+  createdAt: number | null
 }
 
 /** 认证响应（注册时 token 可能为 null，表示待审核） */

@@ -23,10 +23,12 @@ import java.util.Map;
  *
  * @param name    区域名称（必填）
  * @param type    区域类型（必填）
+ * @param status  启用状态（可选，为空默认启用）
  * @param content GeoJSON Feature 内容（必填）
  */
 public record CreateFlightAreaRequest(
         String name,
         FlightAreaType type,
+        FlightAreaStatus status,
         Map<String, Object> content
 ) {}

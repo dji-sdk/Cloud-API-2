@@ -33,18 +33,23 @@ class WaylineTypeMappingTest {
     }
 
     @Test
-    void labelOf_shouldReturnFacadeLabel_whenCode2() {
-        assertThat(WaylineTypeMapping.labelOf(2)).isEqualTo("斜面航线");
+    void labelOf_shouldReturnAreaLabel_whenCode2() {
+        assertThat(WaylineTypeMapping.labelOf(2)).isEqualTo("面状航线");
     }
 
     @Test
-    void labelOf_shouldReturnSolidLabel_whenCode3() {
-        assertThat(WaylineTypeMapping.labelOf(3)).isEqualTo("几何体航线");
+    void labelOf_shouldReturnMappingStripLabel_whenCode3() {
+        assertThat(WaylineTypeMapping.labelOf(3)).isEqualTo("带状航线");
     }
 
     @Test
-    void labelOf_shouldReturnMappingStripeLabel_whenCode4() {
-        assertThat(WaylineTypeMapping.labelOf(4)).isEqualTo("带状航线");
+    void labelOf_shouldReturnFacadeLabel_whenCode4() {
+        assertThat(WaylineTypeMapping.labelOf(4)).isEqualTo("斜面航线");
+    }
+
+    @Test
+    void labelOf_shouldReturnSolidLabel_whenCode5() {
+        assertThat(WaylineTypeMapping.labelOf(5)).isEqualTo("几何体航线");
     }
 
     @Test

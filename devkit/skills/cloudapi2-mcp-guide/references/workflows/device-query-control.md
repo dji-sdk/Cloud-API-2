@@ -1,7 +1,10 @@
 # Device Query & Basic Control — Decision Tree
 
 > 覆盖 `fh_device_list` / `fh_device_manage` / `fh_dock_control` / `fh_dock_snapshot` / `fh_drone_snapshot` 5 个工具。
-> 这 5 个工具都是 Legacy 模式实现（无 `@McpTool` 注解），类级 `getSecurityLevel()` 均未覆写，**实际安全等级与类注释描述不完全一致**，务必按本文档标注的"实测行为"而非类注释判断。
+> 这 5 个工具都是 Legacy 模式实现（无 `@McpTool` 注解），且都**覆写了**类级 `getSecurityLevel()`：
+> `fh_device_list`/`fh_device_manage`/`fh_dock_snapshot`/`fh_drone_snapshot` → READ_ONLY（L0），
+> `fh_dock_control` → REVERSIBLE（L1）。调用前仍以本文档标注的"实测行为"为准，
+> 尤其是 `fh_dock_control` 的舱盖/充断电四个 action——它们虽在 Schema 里但运行时一律拒绝（见下）。
 
 ## Quick Decision Matrix
 
@@ -12,7 +15,8 @@
 | 要重命名设备 | `fh_device_manage(action=rename)` | `device_sn`, `new_name`, `confirm=true` |
 | 要解绑设备（不可逆） | `fh_device_manage(action=unbind)` | `device_sn`, `confirm=true` |
 | 要查设备当前 HMS 健康告警 | `fh_device_manage(action=hms_current)` | `device_sn`，只读 |
-| 要开/关机场舱盖、充电、补光灯 | `fh_dock_control(action=...)` | `dock_sn`, `confirm=true`（6 个 action 全部需要） |
+| 要开/关机场补光灯 | `fh_dock_control(action=light_on\|light_off)` | `dock_sn`, `confirm=true` |
+| 要开/关机场舱盖、充电 | **不要调用 `fh_dock_control`** → `fh_device_debug` 调试模式链路 | 见下方 Decision Flow |
 | 要查机场实时位置/舱盖状态/电源状态/是否有机入库 | `fh_dock_snapshot` | `dock_sn`，只读 |
 | 要查无人机实时位置/电量/姿态/速度 | `fh_drone_snapshot` | `drone_sn`，只读 |
 
@@ -33,11 +37,17 @@
          │    ├─ 解绑         → fh_device_manage(action=unbind, device_sn=..., confirm=true)   ⚠️ 不可逆
          │    └─ 查健康告警   → fh_device_manage(action=hms_current, device_sn=...)
          │
-         ├─ 想控制机场物理部件（舱盖/充电/补光灯）？
-         │    → fh_dock_control(dock_sn=..., action=cover_open|cover_close|charge_start|charge_stop|light_on|light_off, confirm=true)
-         │    ⚠️ 6 个 action 全部需要 confirm=true，没有例外
-         │    ⚠️ 不要和 fh_device_debug 的 open_cover/close_cover/open_charge/close_charge 混淆——
-         │       两者功能相似但走不同 SDK 模块，详见 device-debug.md
+         ├─ 想开/关机场补光灯？
+         │    → fh_dock_control(dock_sn=..., action=light_on|light_off, confirm=true)
+         │
+         ├─ 想开/关机场舱盖、充断电？
+         │    → **不要调用 fh_dock_control**——机场舱盖和充断电在实际运维中只在调试模式下操作，
+         │       从不作为日常动作单独触发；fh_dock_control 里的 cover_open/cover_close/
+         │       charge_start/charge_stop 四个 action 仅为保留 Schema 向后兼容而存在，
+         │       运行时会被无条件拒绝（无论 dry_run、mock 还是真实环境）
+         │    → 正确链路：fh_device_debug(action=open_debug) → fh_device_debug(action=open_cover|
+         │       close_cover|open_charge|close_charge) → fh_device_debug(action=close_debug)
+         │       详见 device-debug.md
          │
          └─ 想查实时遥测快照？
               ├─ 机场快照 → fh_dock_snapshot(dock_sn=...)   （位置/舱盖状态/电源状态/是否有机入库）
@@ -50,7 +60,8 @@
 - ❌ 以为 `fh_device_list` 的 `type=drone` 能直接从返回的顶层结构里筛出来 → 顶层只会是 `airport`/`base_station`，`drone`/`dock`/`relay` 都在 `sub_devices` 里，工具内部已做摊平处理，调用方拿到的是摊平后的扁平列表，不需要自己再去遍历子设备
 - ❌ `fh_device_manage(action=rename/unbind)` 的 `confirm` 传字符串 `"true"` → 必须传 **JSON boolean** `true`，该工具内部用的是裸类型强转校验，传字符串会导致请求失败而不是被温和拒绝
 - ❌ 在 `FH_MOCK=true` 环境下测试 `fh_device_manage` 的 `detail`/`rename`/`unbind` 并期待和 `fh_device_list`/两个 snapshot 工具一样有干净的 mock 返回 → 这 3 个 action **在 mock 模式下大概率不可靠**（mock workspace 是非 null 的假对象，不会短路进专门的 mock 分支，会继续调用真实 SDK 方法作用在假对象上）；只有 `hms_current` 在 mock 下能干净返回"无告警"或"设备不存在"，不会出异常
-- ❌ 在 `FH_MOCK=true` 环境下测试 `fh_dock_control` → 该工具**完全没有 mock 分支**，无论 `dock_sn` 是否存在，mock 模式下必定返回"Dock not found"，无法用来验证真实控制逻辑是否生效
+- ❌ 在 `FH_MOCK=true` 环境下测试 `fh_dock_control` 的 `light_on`/`light_off` → 该工具**完全没有 mock 分支**，无论 `dock_sn` 是否存在，mock 模式下必定返回"Dock not found"，无法用来验证真实控制逻辑是否生效
+- ❌ 以为 `cover_open`/`cover_close`/`charge_start`/`charge_stop` 在 mock 模式下也会和 `light_on`/`light_off` 一样走到"Dock not found" → 不会。这 4 个 debug-only action 在 `execute()` 里的拦截发生在 dry_run 判断和 mock/真实分发**之前**（硬编码在 `isDryRun(args)` 检查之前），无论 mock 还是真实环境、无论 `dock_sn` 是否存在，一律直接返回 debug-only 的 `errorResultWithHint`，根本不会走到 Dock 查找那一步——这是判断该工具"是否覆盖了 mock 分支"时必须分 action 讨论的点，不能一概而论
 - ❌ `fh_dock_snapshot`/`fh_drone_snapshot` 传了一个不存在的 SN，看到返回里有数据就当作查询成功 → 这两个工具查不到真实设备时**不会报错**，而是静默返回一份带 `_mock: true` 的假数据；调用方必须检查响应里的 `_mock` 字段，不能只看"有没有报错"来判断 SN 是否有效
 - ❌ 看 `fh_drone_snapshot` 返回的 message 文案里 "alt=N/A" 就以为高度字段缺失 → 这是工具内部一个展示层的字段名 bug（message 模板取的是 `altitude`，实际字段名是 `height`），不影响 `data.height` 本身的值，直接读 `data` 字段即可
 
@@ -82,11 +93,12 @@
 | Parameter | Value | Note |
 |---|---|---|
 | `dock_sn` | 机场 SN | 必填 |
-| `action` | cover_open / cover_close / charge_start / charge_stop / light_on / light_off | 必填 |
-| `confirm` | true | **全部 6 个 action 必填**，无例外 |
-| `dry_run` | true | 可选，预览而不执行 |
+| `action` | light_on / light_off（正常可用）；cover_open / cover_close / charge_start / charge_stop（仅为 Schema 兼容保留，运行时一律拒绝） | 必填 |
+| `confirm` | true | `light_on`/`light_off` 必填；4 个 debug-only action 传不传都会在 confirm 判断之前被拦截 |
+| `dry_run` | true | 仅对 `light_on`/`light_off` 有效（可选，预览而不执行）；4 个 debug-only action 的拦截发生在 dry_run 判断之前，传了也无效 |
 
-> 找不到 `dock_sn` 时错误提示会引导"先调用 `fh_device_list` 确认可用机场"。
+> 找不到 `dock_sn` 时（针对 `light_on`/`light_off`）错误提示会引导"先调用 `fh_device_list` 确认可用机场"。
+> `cover_open`/`cover_close`/`charge_start`/`charge_stop` 保留在 Schema 里只是为了维持 `1.x` 版本的向后兼容（见 `tool-versioning.md`），实际调用请走 `fh_device_debug` 的 `open_debug` → `open_cover`/`close_cover`/`open_charge`/`close_charge` → `close_debug` 链路。
 
 ### fh_dock_snapshot
 

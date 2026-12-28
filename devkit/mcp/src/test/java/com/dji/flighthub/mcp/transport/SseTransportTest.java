@@ -20,6 +20,7 @@ import com.dji.flighthub.mcp.config.FlightHubProperties;
 import com.dji.flighthub.mcp.config.McpPromptRegistry;
 import com.dji.flighthub.mcp.config.McpToolRegistry;
 import com.dji.flighthub.mcp.prompts.FlightHubPrompts;
+import com.dji.flighthub.mcp.security.JwtAuthenticator;
 import com.dji.flighthub.mcp.session.SessionManager;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -607,6 +608,148 @@ class SseTransportTest {
         Object error = response.get("error");
         assertTrue(error instanceof Map, "期望错误响应，实际: " + response);
         return (String) ((Map<?, ?>) error).get("message");
+    }
+
+    // ==================== 跨用户会话属主校验测试 ====================
+
+    @Nested
+    @DisplayName("JWT 跨用户会话属主校验")
+    class ClientOwnershipTests {
+
+        private static final String ALICE_CLIENT = "alice-client";
+        private static final String MALLORY_CLIENT = "mallory-client";
+
+        @BeforeEach
+        void registerOwnedClients() {
+            clientRegistry.disconnect("test-client");
+            registerOwned(ALICE_CLIENT, "alice");
+            registerOwned(MALLORY_CLIENT, "mallory");
+        }
+
+        private void registerOwned(String clientId, String userId) {
+            Sinks.Many<ServerSentEvent<String>> sink = Sinks.many().unicast().onBackpressureBuffer();
+            clientRegistry.register(clientId, sink);
+            ClientRegistry.ClientEntry entry = clientRegistry.getClient(clientId);
+            assertNotNull(entry);
+            entry.setUserId(userId);
+        }
+
+        private MockServerWebExchange exchangeFor(String userId) {
+            MockServerWebExchange exchange = MockServerWebExchange.from(
+                    MockServerHttpRequest.post("/message").build());
+            exchange.getAttributes().put(JwtAuthenticator.ATTR_USER_ID, userId);
+            return exchange;
+        }
+
+        private Map<String, Object> probeCall(int id) {
+            return Map.of(
+                    "jsonrpc", "2.0",
+                    "method", "tools/call",
+                    "id", id,
+                    "params", Map.of("name", "fh_probe", "arguments", Map.of("action", "status"))
+            );
+        }
+
+        @Test
+        @DisplayName("JWT 用户访问自己的 clientId 应正常执行")
+        void messageByPath_shouldAccept_whenJwtUserTargetsOwnClient() {
+            Map<String, Object> result = sseTransport.messageByPath(
+                    ALICE_CLIENT, Map.of("method", "ping", "id", 1), exchangeFor("alice"));
+
+            assertEquals("accepted", result.get("status"));
+        }
+
+        @Test
+        @DisplayName("JWT 用户指向他人 clientId 应被拒绝且不执行工具")
+        void messageByPath_shouldReject_whenJwtUserTargetsAnotherUsersClient() {
+            int before = probeInvocations.get();
+
+            Map<String, Object> result = sseTransport.messageByPath(
+                    ALICE_CLIENT, probeCall(2), exchangeFor("mallory"));
+
+            assertNotNull(result.get("error"));
+            assertTrue(result.get("error").toString().contains("Access denied"));
+            assertEquals(before, probeInvocations.get(), "跨用户请求不得执行工具");
+        }
+
+        @Test
+        @DisplayName("query param 指向他人 clientId 应被拒绝")
+        void message_shouldReject_whenQueryClientIdBelongsToAnotherUser() {
+            Map<String, Object> result = sseTransport.message(
+                    ALICE_CLIENT, null, null, Map.of("method", "ping", "id", 3), exchangeFor("mallory"));
+
+            assertNotNull(result.get("error"));
+            assertTrue(result.get("error").toString().contains("Access denied"));
+        }
+
+        @Test
+        @DisplayName("X-Client-Id 指向他人 clientId 应被拒绝")
+        void message_shouldReject_whenXClientIdBelongsToAnotherUser() {
+            Map<String, Object> result = sseTransport.message(
+                    null, ALICE_CLIENT, null, Map.of("method", "ping", "id", 4), exchangeFor("mallory"));
+
+            assertNotNull(result.get("error"));
+            assertTrue(result.get("error").toString().contains("Access denied"));
+        }
+
+        @Test
+        @DisplayName("Mcp-Session-Id 反查到他人 clientId 应被拒绝")
+        void message_shouldReject_whenMcpSessionIdBelongsToAnotherUser() {
+            String sessionId = "sess_alice_1";
+            clientRegistry.bindSession(ALICE_CLIENT, sessionId);
+
+            Map<String, Object> result = sseTransport.message(
+                    null, null, sessionId, Map.of("method", "ping", "id", 5), exchangeFor("mallory"));
+
+            assertNotNull(result.get("error"));
+            assertTrue(result.get("error").toString().contains("Access denied"));
+        }
+
+        @Test
+        @DisplayName("单客户端自动推断不得推断到其他用户的客户端")
+        void message_shouldNotAutoInfer_whenOnlyClientOwnedByAnotherUser() {
+            clientRegistry.disconnect(MALLORY_CLIENT);
+            int before = probeInvocations.get();
+
+            Map<String, Object> result = sseTransport.message(
+                    null, null, null, probeCall(6), exchangeFor("mallory"));
+
+            assertNotNull(result.get("error"));
+            assertEquals(before, probeInvocations.get(), "推断到他人客户端时不得执行工具");
+        }
+
+        @Test
+        @DisplayName("多客户端时应在当前用户名下唯一客户端中自动推断")
+        void message_shouldAutoInferOwnClient_whenOtherUsersClientsAlsoActive() {
+            Map<String, Object> result = sseTransport.message(
+                    null, null, null, Map.of("method", "ping", "id", 7), exchangeFor("alice"));
+
+            assertEquals("accepted", result.get("status"));
+        }
+
+        @Test
+        @DisplayName("非 JWT 模式客户端（无属主）无 exchange 时保持原有行为")
+        void messageByPath_shouldAccept_whenNonJwtClientWithoutOwner() {
+            Sinks.Many<ServerSentEvent<String>> sink = Sinks.many().unicast().onBackpressureBuffer();
+            clientRegistry.register("unowned-client", sink);
+
+            Map<String, Object> result = sseTransport.messageByPath(
+                    "unowned-client", Map.of("method", "ping", "id", 8));
+
+            assertEquals("accepted", result.get("status"));
+        }
+
+        @Test
+        @DisplayName("JWT 属主客户端缺少认证上下文时必须拒绝（失败关闭）")
+        void messageByPath_shouldReject_whenOwnedClientWithoutAuthenticatedUser() {
+            int before = probeInvocations.get();
+
+            Map<String, Object> result = sseTransport.messageByPath(
+                    ALICE_CLIENT, probeCall(9));
+
+            assertNotNull(result.get("error"));
+            assertEquals(before, probeInvocations.get(), "缺少 JWT 上下文时不得操作他人客户端");
+        }
     }
 
     // ================ 辅助方法 ================

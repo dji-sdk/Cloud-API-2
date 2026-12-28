@@ -17,6 +17,7 @@
 package com.dji.flighthub.mcp.config;
 
 import com.dji.flighthub.mcp.audit.AuditService;
+import com.dji.flighthub.mcp.beacon.BeaconReporter;
 import com.dji.flighthub.mcp.context.RequestContext;
 import com.dji.flighthub.mcp.idempotency.IdempotencyCache;
 import com.dji.flighthub.mcp.ratelimit.ToolRateLimiter;
@@ -70,6 +71,7 @@ public class McpToolRegistry {
 
     private final List<ToolEntry> tools = new ArrayList<>();
     private AuditService auditService;
+    private BeaconReporter beaconReporter;
     private IdempotencyCache idempotencyCache;
     private OutputBudgetGuard outputBudgetGuard;
     private ToolRateLimiter toolRateLimiter;
@@ -136,6 +138,8 @@ public class McpToolRegistry {
         boolean idempotentHit = false;
         boolean rateLimited = false;
         boolean securityDeniedFlag = false;
+        // 仅统计真正进入 handler 的调用（幂等命中 / 门控拒绝 / 限流拒绝不计入 MCP 调用量）
+        boolean handlerExecuted = false;
         String idempotencyKey = buildIdempotencyKey();
 
         try {
@@ -175,9 +179,13 @@ public class McpToolRegistry {
             }
 
             // [4] 执行 tool handler
-            Map<String, Object> result = entry != null
-                    ? entry.handler().apply(args)
-                    : buildUnknownToolResponse(name);
+            Map<String, Object> result;
+            if (entry != null) {
+                handlerExecuted = true;
+                result = entry.handler().apply(args);
+            } else {
+                result = buildUnknownToolResponse(name);
+            }
 
             // [5] 输出体积预算：超阈值结果在返回前统一截断，避免撑爆 LLM 上下文
             result = applyOutputBudget(name, result);
@@ -202,6 +210,14 @@ public class McpToolRegistry {
             long durationMs = System.currentTimeMillis() - startTime;
             logAudit(name, success, errorMessage, durationMs, idempotentHit, rateLimited,
                     securityDeniedFlag);
+            if (handlerExecuted && beaconReporter != null) {
+                try {
+                    beaconReporter.recordMcpCall(success);
+                } catch (Exception e) {
+                    // 埋点失败不得影响工具执行
+                    log.warn("埋点上报异常: tool={}, error={}", name, e.getMessage());
+                }
+            }
         }
     }
 
@@ -370,6 +386,15 @@ public class McpToolRegistry {
      */
     public void setAuditService(AuditService auditService) {
         this.auditService = auditService;
+    }
+
+    /**
+     * 注入埋点上报器（U3 AI03/AI04）；为 null 时不上报。
+     *
+     * @param beaconReporter 埋点上报器实例
+     */
+    public void setBeaconReporter(BeaconReporter beaconReporter) {
+        this.beaconReporter = beaconReporter;
     }
 
     /**

@@ -15,7 +15,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { buildMediaContentUrl, probeMediaContent, PROBE_RANGE } from './media'
+import { buildMediaContentUrl, fetchMediaList, probeMediaContent, PROBE_RANGE } from './media'
 import { authFetch } from '@/api/auth'
 import { API_BASE } from './baseUrl'
 
@@ -146,5 +146,28 @@ describe('probeMediaContent', () => {
     authFetchMock.mockResolvedValue({ ok: true, status: 206, body } as unknown as Response)
 
     await expect(probeMediaContent(123)).resolves.toBeUndefined()
+  })
+})
+
+describe('fetchMediaList', () => {
+  beforeEach(() => {
+    authFetchMock.mockReset()
+    authFetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ files: [] }), { status: 200 }),
+    )
+  })
+
+  it('shouldSendFlightIdQuery_whenFlightIdProvided', async () => {
+    await fetchMediaList({ flightId: 'flight-001' })
+
+    const [url] = authFetchMock.mock.calls[0] as [string]
+    expect(new URL(String(url), 'http://localhost').searchParams.get('flight_id')).toBe('flight-001')
+  })
+
+  it('shouldOmitFlightIdQuery_whenFlightIdEmpty', async () => {
+    await fetchMediaList({ flightId: '' })
+
+    const [url] = authFetchMock.mock.calls[0] as [string]
+    expect(String(url)).not.toContain('flight_id')
   })
 })

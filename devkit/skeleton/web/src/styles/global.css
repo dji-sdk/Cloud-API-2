@@ -38,6 +38,22 @@ body {
   color: var(--app-text);
 }
 
+/*
+ * FH2 设备管理 SDK 挂载点必须复位文字颜色。
+ *
+ * 该 SDK 以浅色主题渲染（DeviceManagerView 传 theme:'light'），但控制卡片的主值、图标等
+ * 元素不显式声明 color，只靠继承父级取色；挂载点在 .layout-main 内部，会继承宿主的深色
+ * 主题文字色（--app-text: #e6edf3），在白底卡片上呈浅灰，看起来像整块「禁用态」。
+ *
+ * SDK 会把 --udm-text-primary-default 注入到 html/body（浅色 #000000f2 / 深色 #FFFFFF），
+ * 故在挂载点用 var() 复位即可跟随其主题，卡片子元素照旧继承。
+ * 注意：仅适用于浅色主题的 SDK；深色主题 SDK（航线编辑器、飞行回放等）自身会设 color，
+ * 且不提供该变量，不能照抄本规则（会命中 fallback 变成黑字）。
+ */
+#device-manager-container {
+  color: var(--udm-text-primary-default, #000000f2);
+}
+
 a {
   text-decoration: none;
   color: inherit;

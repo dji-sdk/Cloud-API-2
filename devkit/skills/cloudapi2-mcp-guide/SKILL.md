@@ -31,7 +31,7 @@ description: |
   fh_diagnosis, 自诊断, 诊断报告, 设备诊断,
   fh_connect, 会话连接, 建立连接, 连接DJI Cloud API 2
 author: DJI Cloud API 2 Team
-version: 1.5.0
+version: 1.5.1
 ---
 
 # DJI Cloud API 2 MCP Tool 路由指南

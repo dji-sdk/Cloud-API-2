@@ -6,7 +6,7 @@ audience: [developer, operator]
 complexity: intermediate
 summary: "EA340D/EA340T/EA610 私有化环境无法直播的五步自查：固件版本、上云方式、DRTC 与底座 .env、端口开放"
 last_updated: 2026-09-16
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 source: "内部直播排查 Skill（EA340/EA610 现场支持经验沉淀）"
 related:
   - operations/deployment.md

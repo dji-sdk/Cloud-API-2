@@ -218,16 +218,16 @@ class DrcIntegrationTest {
     // ==================== Test 3: 乱序调用应返回有帮助的错误 ====================
 
     /**
-     * 验证乱序调用时的错误提示质量：
-     * 1. 无控制权时 takeoff → 错误提示应包含 fh_control_acquire 或 fh_drc_connect
-     * 2. 有控制权但无 DRC 时 flyto → 错误提示应包含 fh_drc_connect
+     * 验证乱序调用时的前置条件语义：
+     * 1. 无控制权时 takeoff → 机场托管起飞不抢控、不建 DRC，直接成功
+     * 2. 有控制权但无 DRC 时 flyto → 自动建立 DRC 链路
      */
     @Test
     void outOfOrderCalls_shouldAutoAcquirePrerequisites() {
         SessionContext session = sessionManager.getActiveSession();
         assertNotNull(session);
 
-        // 场景 1：无控制权，尝试 takeoff → 应自动获取控制权和 DRC 链路后成功
+        // 场景 1：机场托管起飞走 HTTP 管理通道 → 不抢控、不建 DRC
         Map<String, Object> takeoffWithoutControl = takeoffTool.execute(Map.of(
                 "drone_sn", DRONE_SN,
                 "dock_sn", "DOCK-001",
@@ -235,9 +235,9 @@ class DrcIntegrationTest {
                 "confirm", true
         ));
         assertEquals(true, takeoffWithoutControl.get("success"),
-                "无控制权时 takeoff 应自动获取前置条件后成功");
-        assertTrue(session.hasControlOf(DRONE_SN), "控制权应自动获取");
-        assertTrue(session.hasDrcLinkTo(DRONE_SN), "DRC 链路应自动建立");
+                "机场托管 takeoff 应直接成功");
+        assertFalse(session.hasControlOf(DRONE_SN), "机场起飞不应抢占飞行控制权");
+        assertFalse(session.hasDrcLinkTo(DRONE_SN), "机场起飞不应建立 DRC 链路");
 
         // 重置状态
         session.setActiveControlDevice(null);

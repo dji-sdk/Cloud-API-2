@@ -180,9 +180,9 @@ AI：请输入 SSH 密码：
     ... 连接远程主机 diag@192.0.2.10
     ... 探测 Loki 日志服务
     OK  发现 Loki: http://192.0.2.10:30828
-    OK  Loki 查询: pf-beacon-reporter (埋点上报) (42 行)
+    OK  Loki 查询: beacon-reporter (埋点上报) (42 行)
     OK  Loki 查询: pf-devkit-skeleton-server (主后端/SDK) (156 行)
-    OK  Loki 查询: pf-notify-service (通知服务) (23 行)
+    OK  Loki 查询: notify-service (通知服务) (23 行)
     ✓ 已打包：session-xxx-logs.zip
 ```
 
@@ -324,9 +324,9 @@ $DIAG session issue --gh 20260922-143025
 日志文件头部标注来源，方便判断采集方式：
 
 ```
-# Container: pf-beacon-reporter — 埋点上报
+# Container: beacon-reporter — 埋点上报
 # Source: Loki (http://192.0.2.10:30828)
-# Query: container_name=~"pf-beacon-reporter" |~ "trace-abc123"
+# Query: container_name=~"beacon-reporter" |~ "trace-abc123"
 # Time range: last 60m, limit 500
 ```
 
@@ -365,7 +365,7 @@ $DIAG session issue --gh 20260922-143025
 │       ├── stats.txt                  # 脱敏命中统计
 │       ├── logs/                      # 远程采集的各服务日志
 │       │   ├── pf-devkit-skeleton-server.txt
-│       │   ├── pf-notify-service.txt
+│       │   ├── notify-service.txt
 │       │   └── sdk-log.txt
 │       └── session-20260922-143025-logs.zip
 ├── reports/                           # 独立诊断报告

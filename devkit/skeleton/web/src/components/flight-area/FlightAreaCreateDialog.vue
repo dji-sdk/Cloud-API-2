@@ -17,7 +17,13 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { FlightArea, FlightAreaType, DrawnGeometry } from '@/types/flightArea'
-import { FLIGHT_AREA_TYPE_LABELS, FLIGHT_AREA_COLORS } from '@/types/flightArea'
+import {
+  FLIGHT_AREA_TYPE_LABELS,
+  FLIGHT_AREA_COLORS,
+  NOLAND_LINE_WIDTH_MIN,
+  NOLAND_LINE_WIDTH_MAX,
+  NOLAND_LINE_WIDTH_DEFAULT,
+} from '@/types/flightArea'
 import { useFlightAreaStore } from '@/stores/flightArea'
 
 const props = defineProps<{
@@ -36,7 +42,30 @@ const name = ref('')
 const submitting = ref(false)
 const errorMsg = ref('')
 
-const canSubmit = computed(() => name.value.trim().length > 0 && !submitting.value)
+/** 禁降区折线宽度（米）；v-model.number 下清空输入框时为空字符串 */
+const width = ref<number | ''>(NOLAND_LINE_WIDTH_DEFAULT)
+
+const isNoland = computed(() => props.type === 'noland')
+
+/** 宽度必须是 [MIN, MAX] 内的整数 */
+const widthValid = computed(() =>
+  typeof width.value === 'number'
+  && Number.isInteger(width.value)
+  && width.value >= NOLAND_LINE_WIDTH_MIN
+  && width.value <= NOLAND_LINE_WIDTH_MAX,
+)
+
+const canSubmit = computed(() =>
+  name.value.trim().length > 0
+  && (!isNoland.value || widthValid.value)
+  && !submitting.value,
+)
+
+/** 构造 Feature.properties：禁降区附带折线宽度，其他类型只有颜色 */
+function buildProperties(): FlightArea['content']['properties'] {
+  const color = FLIGHT_AREA_COLORS[props.type]
+  return isNoland.value && typeof width.value === 'number' ? { color, width: width.value } : { color }
+}
 
 async function handleSubmit(): Promise<void> {
   if (!canSubmit.value) return
@@ -48,7 +77,7 @@ async function handleSubmit(): Promise<void> {
       type: props.type,
       content: {
         type: 'Feature',
-        properties: { color: FLIGHT_AREA_COLORS[props.type] },
+        properties: buildProperties(),
         geometry: props.geometry as FlightArea['content']['geometry'],
       },
     })
@@ -79,6 +108,20 @@ function handleCancel(): void {
           placeholder="请输入区域名称"
           @keyup.enter="handleSubmit"
         />
+        <template v-if="isNoland">
+          <label class="field-label">宽度（米）</label>
+          <input
+            data-testid="width-input"
+            v-model.number="width"
+            class="field-input"
+            type="number"
+            step="1"
+            :min="NOLAND_LINE_WIDTH_MIN"
+            :max="NOLAND_LINE_WIDTH_MAX"
+            @keyup.enter="handleSubmit"
+          />
+          <div class="field-hint">折线两侧缓冲宽度，范围 {{ NOLAND_LINE_WIDTH_MIN }}~{{ NOLAND_LINE_WIDTH_MAX }} 米</div>
+        </template>
         <div v-if="errorMsg" class="field-error">{{ errorMsg }}</div>
       </div>
       <div class="dialog-footer">
@@ -145,6 +188,11 @@ function handleCancel(): void {
 
 .field-input:focus {
   border-color: var(--fh-accent, #58a6ff);
+}
+
+.field-hint {
+  font-size: 12px;
+  color: var(--app-text-secondary, #8b949e);
 }
 
 .field-error {

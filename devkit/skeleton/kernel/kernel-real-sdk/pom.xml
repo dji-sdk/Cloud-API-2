@@ -31,7 +31,7 @@
         <dependency>
             <groupId>com.dji.flighthubsdk</groupId>
             <artifactId>flight-hub-sdk</artifactId>
-            <version>3.3.7</version>
+            <version>3.4.0</version>
         </dependency>
 
         <dependency>

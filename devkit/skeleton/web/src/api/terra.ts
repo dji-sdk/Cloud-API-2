@@ -22,6 +22,7 @@ import type {
   CreateReconstructionRequest,
   Folder,
   ImageItem,
+  ImageryCoverage,
   ModelDetail,
   ModelFile,
   ModelUrl,
@@ -76,6 +77,21 @@ export async function fetchModelDetail(fileId: number): Promise<ModelDetail> {
     throw new Error(`fetchModelDetail failed: ${res.status}`)
   }
   return res.json() as Promise<ModelDetail>
+}
+
+/**
+ * 获取二维正射影像的瓦片覆盖范围（2D 查看器用）。
+ * 平台没有瓦片清单时后端返回 404，此时返回 null。
+ */
+export async function fetchModelImagery(fileId: number): Promise<ImageryCoverage | null> {
+  const res = await authFetch(`${BASE}/models/${fileId}/imagery`)
+  if (res.status === 404) {
+    return null
+  }
+  if (!res.ok) {
+    throw new Error(`fetchModelImagery failed: ${res.status}`)
+  }
+  return res.json() as Promise<ImageryCoverage>
 }
 
 /** 删除单个模型 */

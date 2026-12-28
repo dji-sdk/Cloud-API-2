@@ -60,7 +60,7 @@ sed -i "s|__FH2_ASSET_UPSTREAM__|$(escape_sed "$FH2_ASSET_UPSTREAM")|g" "$NGINX_
 sed -i "s|__FH2_API_UPSTREAM__|$(escape_sed "$FH2_API_UPSTREAM")|g" "$NGINX_CONF"
 
 # ── FH2 上游 TLS 校验策略注入 ────────────────────────────────
-# 默认 on（fail-closed，安全审计 CICD-09）：现场 FH2 若为自签名证书，需显式设置
+# 默认 on（fail-closed）：现场 FH2 若为自签名证书，需显式设置
 # FH2_PROXY_SSL_VERIFY=off，或挂载内网 CA 并用 FH2_PROXY_SSL_CA 指向它。
 # 只接受 on/off；其它非法值直接退出启动（不让配置错误被静默接受）。
 # 镜像内置系统信任库路径，一般无需修改（测试可覆盖以验证 fail-closed 分支）
@@ -136,6 +136,70 @@ else
   # 未配置 token：ws 子协议占位符清空，Sec-WebSocket-Protocol 不覆盖，浏览器原值透传（无回归）。
   sed -i "s|__FH2_WS_SUBPROTO_VALUE__||g" "$NGINX_CONF"
   sed -i "s|__FH2_WS_SUBPROTO_HEADER__||g" "$NGINX_CONF"
+fi
+
+# ── 原生 HTTPS 监听（可选）──────────────────────────────────
+# 证书由部署侧挂载（k8s Secret / compose volume），镜像内不带证书：无条件写
+# ssl_certificate 会让 nginx -t 因文件缺失失败 → CrashLoopBackOff。故仅在证书与私钥
+# 都可读时才追加 TLS server，未挂载时行为与纯明文 8080 完全一致。
+# 端口默认 8443：镜像以非特权用户 nginx(101) 运行，绑不了 443。
+# 反代目标固定为本容器的明文 8080，避免与上方 location 规则重复维护。
+TLS_CERT="${SKEL_TLS_CERT:-/etc/nginx/tls/tls.crt}"
+TLS_KEY="${SKEL_TLS_KEY:-/etc/nginx/tls/tls.key}"
+TLS_PORT="${SKEL_TLS_PORT:-8443}"
+if [ -r "$TLS_CERT" ] && [ -r "$TLS_KEY" ]; then
+  # 幂等：docker compose restart 会复用同一可写层，重复追加会导致 duplicate listen
+  if grep -q '原生 HTTPS 监听（SKEL_TLS' "$NGINX_CONF"; then
+    echo "INFO: 原生 HTTPS 配置已存在，跳过重复生成"
+  else
+    cat >> "$NGINX_CONF" <<'NGINX_TLS_EOF'
+
+# ── 原生 HTTPS 监听（SKEL_TLS，由 docker-entrypoint.sh 生成，勿手工编辑）────────────
+# 反代本容器明文 8080：明文 server 的 location 规则统一复用，避免两处维护漂移。
+# config.js 的同源前缀建议写成相对路径（/fh2-assets、/fh2-gw），由浏览器按页面
+# origin 解析 —— 这样 HTTP 与 HTTPS 两个入口共用同一份配置，无需改写 config.js。
+server {
+    listen __SKEL_TLS_PORT__ ssl;
+
+    ssl_certificate     __SKEL_TLS_CERT__;
+    ssl_certificate_key __SKEL_TLS_KEY__;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_cache   shared:SKEL_TLS:10m;
+    ssl_session_timeout 10m;
+
+    client_max_body_size 200m;
+
+    # 必须复用明文 server 的脱敏日志格式：TLS 层同样记录完整 $request，而 SSE（useTerra）
+    # 与 fov-demo WS 用 ?token=<JWT> 传凭据，不脱敏会把 JWT 明文写进 access.log。
+    access_log /var/log/nginx/access.log sanitized;
+
+    location / {
+        proxy_pass         http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto https;
+        proxy_set_header   Upgrade           $http_upgrade;
+        proxy_set_header   Connection        $connection_upgrade;
+        # SSE（chat stream / terra events）与长连接不能缓冲
+        proxy_buffering    off;
+        proxy_read_timeout    3600s;
+        proxy_send_timeout    3600s;
+        proxy_connect_timeout 10s;
+    }
+}
+NGINX_TLS_EOF
+
+    sed -i \
+      -e "s|__SKEL_TLS_PORT__|$(escape_sed "$TLS_PORT")|g" \
+      -e "s|__SKEL_TLS_CERT__|$(escape_sed "$TLS_CERT")|g" \
+      -e "s|__SKEL_TLS_KEY__|$(escape_sed "$TLS_KEY")|g" \
+      "$NGINX_CONF"
+    echo "INFO: 原生 HTTPS 已启用（:${TLS_PORT}，证书 ${TLS_CERT}）"
+  fi
+else
+  echo "INFO: 未挂载 TLS 证书（${TLS_CERT} / ${TLS_KEY}），仅提供明文 8080"
 fi
 
 exec nginx -g 'daemon off;'

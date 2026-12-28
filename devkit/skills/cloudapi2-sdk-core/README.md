@@ -9,7 +9,7 @@
 | **核心规则引导** | 6 条必须遵守的 SDK 调用规则，防止 NPE、资源泄漏、权限错误 |
 | **错误码诊断** | 通过 4 层 errorCode 结构自动定位问题 + 修复方案 |
 | **接入质量评估** | 按 6 条核心规则逐条自检接入代码，标注 ✅ 已满足 / ❌ 未满足并给出修复代码 |
-| **业务场景 Prompt** | 7 个典型场景（设备列表/OSD/直播/航线/飞控/媒体/航线资产）标准化范本 |
+| **业务场景 Prompt** | 7 个典型场景（设备列表/OSD/直播/航线任务管理与控制/飞控/媒体/航线资产）标准化范本 |
 | **Java 代码模板** | SDK 适配器、Service 层、回调桥接工具 3 套模板 |
 
 ## 安装
@@ -42,6 +42,7 @@ cp -r skills/cloudapi2-sdk-core .github/skills/
 - "初始化 FlightHubSDK"
 - "订阅无人机 OSD"
 - "让无人机返航"
+- "基于 SDK 实现任务管理，包括创建任务和查看任务"
 - "getDroneInstance 返回 null"
 
 如果 Skill 列表中出现 `cloudapi2-sdk-core`，说明安装成功。
@@ -58,7 +59,7 @@ Skill 安装后**无需手动调用**。当你的对话涉及以下场景时，A
 - 监听无人机或机场状态
 - 控制无人机（起飞、降落、返航、急停）
 - 开始 / 停止直播流
-- 管理飞行任务
+- 管理航线任务（创建 / 查看 / 暂停恢复 / 终止 / 任务事件）
 - 遇到 SDK 报错
 - 管理设备
 
@@ -153,10 +154,10 @@ cloudapi2-sdk-core/
 
 ## 适用版本
 
-- **SDK**: DJI Cloud API 2 Java SDK 3.3.7（`libs/` 内置，非 Maven Central）
+- **SDK**: DJI Cloud API 2 Java SDK 3.4.0（`libs/` 内置，非 Maven Central）
 - **框架**: Spring Boot 3.x（JDK 17）
 - **IDE**: Claude Code / Cursor / GitHub Copilot / 任何支持 Agent Skills 的工具
-- **最后更新**: 2026-10
+- **最后更新**: 2026-11
 
 ## 常见问题
 

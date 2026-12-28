@@ -19,6 +19,9 @@
  * PREPARING（平台状态码 9）/ QUEUED（平台状态码 10）是执行前置阶段：
  * 平台会在 begin_at 之前数小时就把任务置为这两个状态，
  * 与 EXECUTING（状态码 2，无人机真正在飞）语义不同，不可混用。
+ *
+ * PAUSED（平台状态码 3）是飞行中暂停；SUSPENDED（平台状态码 6）是挂起。
+ * 只有 SUSPENDED 能通过平台状态接口解除挂起，二者不可合并（HYAPP-201219）。
  */
 export type FlightTaskStatus =
   | 'SUCCESS'
@@ -27,6 +30,7 @@ export type FlightTaskStatus =
   | 'PREPARING'
   | 'QUEUED'
   | 'PAUSED'
+  | 'SUSPENDED'
   | 'CANCELLED'
   | 'CREATED'
 
@@ -49,6 +53,7 @@ export const FLIGHT_TASK_STATUS_OPTIONS: FlightTaskStatusOption[] = [
   { value: 'PREPARING', label: '准备中' },
   { value: 'QUEUED', label: '起飞排队中' },
   { value: 'PAUSED', label: '已暂停' },
+  { value: 'SUSPENDED', label: '已挂起' },
   { value: 'CANCELLED', label: '已取消' },
   { value: 'CREATED', label: '待执行' },
 ]
@@ -61,6 +66,7 @@ export const FLIGHT_TASK_STATUS_COLORS: Record<FlightTaskStatus, string> = {
   PREPARING: '#a78bfa',
   QUEUED: '#22d3ee',
   PAUSED: '#fb923c',
+  SUSPENDED: '#facc15',
   CANCELLED: 'var(--app-text-muted)',
   CREATED: 'var(--app-text-muted)',
 }
@@ -73,32 +79,27 @@ export const FLIGHT_TASK_STATUS_LABELS: Record<FlightTaskStatus, string> = {
   PREPARING: '准备中',
   QUEUED: '起飞排队中',
   PAUSED: '已暂停',
+  SUSPENDED: '已挂起',
   CANCELLED: '已取消',
   CREATED: '待执行',
 }
 
 /**
- * 飞行任务类型数值，直接透传给 SDK {@code CreateTaskReq.setTaskType(int)}。
+ * 飞行任务类型数值（服务端返回值的取值范围）。
  *
- * 取值对齐 es-task-management 的 `po.TaskType` iota：
- * 1=ImmediateTask，2=RepeatedTask，3=SingleTimedTask，4=SubTask，
- * 5=ContinuousTask，6=ContinuousSubTask，7=TestFlightTask。
+ * 本通道走 PaaS 协议，口径与平台内部 SaaS 枚举不同（es-task-management，HYAPP-198438/198287）：
+ * - **创建**只接受 1=立即任务、2=条件任务（平台落库为单次定时，可带时间窗口）；
+ *   其他取值被平台直接拒绝为 `200101 param is invalid`，BFF 也会提前拦截。
+ * - **回显**时平台把单次定时任务按 2 返回；平台列表默认过滤掉重复规则父任务，
+ *   所以这里的 2 代表单次定时而不是重复定时。
+ * - 3 仅为兼容未做回显翻译的平台版本；4/5/6（重复子任务、连续执行及其子任务）
+ *   只可能来自 FH2 网页端创建的任务，前端不产出；7（试飞）同样只由平台下发。
  *
- * 该联合类型描述的是**服务端返回值的取值范围**，不是前端能产出的取值：
- * 4/6 是平台在创建时把重复/连续父任务（2/5）展开出的子任务类型（重复定时子任务 /
- * 连续执行子任务），只会出现在列表场景；7（试飞）同样只由平台下发，前端不产出。
- * 详情接口对子任务返回父任务规则，故创建/编辑表单不产出这两个取值。前端产出的取值见
- * useFlightTaskForm.mapTaskType（1/2/3/5），此处保留全部取值范围以覆盖服务端返回。
- *
- * ⚠️ 三个已知陷阱：
- * 1. 这是内核枚举，不是本通道的实际能力清单。PaaS 网关协议的 `task_type`
- *    把 2 重新定义为「条件任务」，与本文件的「2=重复定时」并不一致。
- * 2. 连续执行任务也被平台记为 1，必须以 `minBatteryCapacity > 0` 区分，
+ * ⚠️ 已知陷阱：
+ * 1. 连续执行任务也可能被平台记为 1，必须以 `minBatteryCapacity > 0` 区分，
  *    判定规则见 {@link resolveTaskStrategy}。
- * 3. **PaaS 通道目前无法真正表达重复计划**：SDK 的 `CreateTaskReq`/`EditTaskReq`
- *    没有 `repeat_type`/`interval` 等 setter，协议层也没有承载位。即便前端按
- *    「2=重复定时」提交，字段也会在 BFF 层被丢弃，服务端最终按单次任务处理
- *    （已知限制）。在 SDK 与服务端补齐之前，不要依赖 repeat 策略的语义。
+ * 2. **PaaS 通道无法表达重复计划与连续执行**：SDK 的 `CreateTaskReq`/`EditTaskReq`
+ *    没有 `repeat_type`/`interval` 等 setter，协议层也没有承载位，表单已置灰这两种策略。
  */
 export type FlightTaskType = 1 | 2 | 3 | 4 | 5 | 6 | 7
 
@@ -129,6 +130,15 @@ export interface FlightTaskInfo {
   isConflicted?: boolean
   /** 是否断点续飞。平台规则：断点续飞任务不可编辑 */
   isBreakPointResume: boolean
+  /**
+   * 当前是否允许挂起（仅待执行 / 准备中）。
+   *
+   * 由后端按平台挂起白名单计算下发，前端只据此渲染「挂起」按钮，不自行推断状态。
+   * 执行中的任务调用挂起接口必然被平台拒绝（219015，HYAPP-201219）。
+   */
+  canSuspend: boolean
+  /** 当前是否允许解除挂起（仅已挂起）。由后端计算下发，前端据此渲染「恢复」按钮。 */
+  canResume: boolean
 }
 
 /** 飞行任务列表查询参数。 */

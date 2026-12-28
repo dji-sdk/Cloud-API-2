@@ -40,6 +40,9 @@ package com.dji.fh.feature.dashboard.dto;
  * @param isConflicted   是否与同设备其他已排期任务的执行时间窗冲突
  * @param isBreakPointResume 是否断点续飞。平台规则：断点续飞任务不可编辑，
  *                       列表页需据此置灰「编辑」按钮，与后端门禁保持一致
+ * @param canSuspend     当前是否允许挂起（仅待执行 / 准备中），由
+ *                       {@code FlightTaskSuspendRules} 对齐平台白名单计算，前端据此渲染「挂起」按钮
+ * @param canResume      当前是否允许解除挂起（仅已挂起），前端据此渲染「恢复」按钮
  * @author DJI DevKit Team
  */
 public record FlightTaskListItemDto(String taskUuid, String name, String sn,
@@ -47,5 +50,7 @@ public record FlightTaskListItemDto(String taskUuid, String name, String sn,
                                     long createdAt, double distanceMeters,
                                     int minBatteryCapacity,
                                     boolean isConflicted,
-                                    boolean isBreakPointResume) {
+                                    boolean isBreakPointResume,
+                                    boolean canSuspend,
+                                    boolean canResume) {
 }

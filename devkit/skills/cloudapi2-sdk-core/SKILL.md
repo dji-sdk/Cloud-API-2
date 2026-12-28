@@ -1,28 +1,21 @@
 ---
 name: cloudapi2-sdk-core
 description: |
-  仅在需要编写、生成或审查 DJI Cloud API 2 Java SDK 集成代码时使用。
-  不要在用户请求连接 DJI Cloud API 2、查看设备、控制无人机、查询遥测等运维操作时加载本 skill
-  （运维操作由 DJI Cloud API 2 MCP Server 直接处理，无需本 skill 介入）。
-  适用场景：写 Java 代码调用 SDK API、实现飞控逻辑、
-  生成 Spring Boot Service 集成层、审查 SDK 调用代码质量。
-  关键词：DJI Cloud API 2, DJI, 无人机, 机场, drone, dock, listen, cancel,
-  acquireFlightControlAuthority, releaseFlightControlAuthority, errorCode,
-  initialize, getWorkspaceInstance, getDroneInstance, getDockInstance,
-  getControlAuthModule, getFlightControlModule, getTakeoffModule,
-  getDroneOsdModule, getDeviceStateModule, getDeviceHMSModule,
-  getDrcModule, getFlyToPointModule, getCameraControlModule,
-  getWaylineManageModule, submitWaylineInfo, getWaylineEditorSts, importKmz,
-  listenImportWaylineEvent, 航线资产, 航线管理, wayline management,
-  listenAircraftLocation, listenAircraftBatteryInfo, listenAircraftSpeed,
-  listenAircraftAttitude, listenAircraftModeCode, listenAircraftHMS, listenDeviceHMS,
-  cancelListenAircraftLocation, cancelListenAircraftBatteryInfo, livestream, live,
-  flight task, wayline, POI, HMS, media, 飞控, 返航, 起飞,
-  急停, returnHome, returnHomeCancel, takeoff, drcEmergencyStop, FlightHubSDK,
-  FlightHubSdkConfig, Workspace, DeviceTopo, FlightHubError,
-  HeaderKeyValue, setHttpHeaders, setWebSocketAuthHeaders, JniLibraryLoader, loadLibrary, auth, 鉴权
+  编写、生成或审查 DJI Cloud API 2 Java SDK 集成代码时使用。
+  触发词：SDK 初始化、鉴权头注入、航线任务管理、创建任务、查看任务、
+  任务列表、任务详情、任务轨迹、任务暂停/恢复/终止、航线管理、设备列表、
+  OSD 订阅、直播、返航、起飞、指点飞行、相机控制、HMS 告警、媒体下载、
+  Java 代码实现功能。
+  覆盖 FlightTaskModule、FlightTaskControlModule、FlightTaskRecordModule、
+  WaylineManageModule、DroneOsdModule 等模块。
+  关键词：FlightHubSDK, getDroneInstance, getDockInstance, getDroneOsdModule,
+  getDeviceStateModule, getControlAuthModule, listenAircraftLocation, importKmz,
+  listenImportWaylineEvent, livestream, returnHome, takeoff, drcEmergencyStop,
+  errorCode, wayline, HMS, media, POI, 飞控, 返航, 起飞。
+  不触发：纯运行时操控设备（用 MCP fh_* 工具）、MCP 连接/会话、纯前端组件、
+  私有化部署、MCP Server 部署、报错排障、非 Java SDK 场景。
 author: DJI Cloud API 2 Team
-version: 1.6.0
+version: 1.7.0
 ---
 
 # DJI Cloud API 2 SDK 接入 Skill
@@ -35,7 +28,8 @@ version: 1.6.0
 - 监听无人机或机场状态（OSD、在线状态、电量等）
 - 控制无人机（起飞、返航/取消返航、急停、指点飞行；降落通过 returnHome 实现）
 - 开始 / 停止直播流
-- 管理飞行任务（创建、暂停、恢复航线）
+- 管理航线任务：创建/编辑/删除任务、查任务列表/详情/轨迹、更新或批量更新状态、设备推荐、TCAS、漫游调度、飞行中拓扑订阅（详见 `prompts/add-flight-task.md`）
+- 控制运行中的航线任务：暂停 / 恢复、订阅任务事件
 - 遇到 SDK 相关的报错（errorCode、初始化失败、null 返回）
 - 管理设备（列表、绑定、解绑、详情查询）
 
@@ -74,6 +68,9 @@ FlightHubSDK（静态入口）
 - `dock.getDockOsdModule()` — 机场遥测（位置/气象/存储/网络等）
 - `dock.getDockControlModule()` — 机场辅助设备控制（摄像头切换/空调/补光灯/充电/舱盖），完整方法清单+枚举见 `cloudapi2-device-management/references/device-lifecycle.md`
 - `workspace.getWaylineManageModule()` — 航线资产管理（列表/详情/上传导入/重命名/复制/拼接/批量下载删除），详见 `prompts/add-wayline-management.md`
+- `workspace.getFlightTaskModule()` — 航线任务管理（任务 CRUD、状态编排、列表/详情/轨迹、指令任务、设备推荐、TCAS、漫游调度、拓扑订阅），详见 `prompts/add-flight-task.md`
+- `workspace.getFlightTaskRecordModule()` — 飞行记录导出（导出 + 查进度），详见 `prompts/add-flight-task.md`
+- `drone.getFlightTaskControlModule()` — 运行中航线任务控制（pause / resume / 任务事件订阅），详见 `prompts/add-flight-task.md`
 
 **回调参数顺序不统一**（高频踩坑，**不要按"查询/命令"二分推断**）：
 
@@ -84,6 +81,9 @@ FlightHubSDK（静态入口）
 | `getDeviceList` | `(deviceList, error)` —— **data 在前** | 查询（例外） |
 | `getWaylineList` | `(error, result)` —— **error 在前** | 查询（违反"查询=data 在前"） |
 | `getWaylineDetail` | `(error, result)` —— **error 在前** | 查询（违反"查询=data 在前"） |
+| `getFlightTaskList` / `getFlightTaskDetail` / `getFlightTaskTrack` / `getCommandTaskList` | `(error, result)` —— **error 在前** | 查询（违反"查询=data 在前"） |
+| `startRoaming` / `pause` / `resume` / `updateFlightTaskStatus` | `(error)` —— **只有 error** | 命令 |
+| `listenTaskTopoChanged` / `listenWaylineTaskEvent` | `(event)` —— **只有 event，没有 error** | 订阅 |
 | `takeoff` / `returnHome` 等命令类 | `(error, result)` —— **error 在前** | 命令 |
 
 - 生成代码时**必须**用 `javap -p <Callback 接口>` 或直接让编译器报错来确认实际签名（参数顺序写反时形参名不会报错，但把 `error` 当结果用会在调用处 NPE / 类型不匹配——务必核对 `FlightHubCallback` 中的具体内部接口）。
@@ -400,6 +400,10 @@ public void executeWithCallback(Drone drone) {
 │    → 加载 references/设备管理流程.md#常见问题 + references/错误码诊断.md#常见问题速查
 ├─ 报错 / errorCode / httpCode / serverCode
 │    → 加载 references/错误码诊断.md，按 4 层优先级定位
+├─ 航线任务管理 / 创建任务 / 查看任务 / 暂停恢复 / 任务事件
+│    → 先区分 workspace 级 FlightTaskModule（任务编排）与 drone 级 FlightTaskControlModule（运行中控制），加载 prompts/add-flight-task.md
+├─ 航线资产 / 航线文件上传导入
+│    → 加载 prompts/add-wayline-management.md
 ├─ 接入新功能 / 添加模块 / 订阅数据
 │    → 先判断是订阅式(规则3)还是命令式(规则4)，按对应规则生成代码
 ├─ 质量检查 / 自检 / review

@@ -30,6 +30,8 @@ import com.dji.fh.feature.dashboard.spi.FlightTaskQueryService.TaskSummary;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * {@link SdkFlightTaskConflictService} 单元测试。
@@ -54,10 +56,61 @@ class SdkFlightTaskConflictServiceTest {
     }
 
     @Test
-    void findConflicts_shouldReturnEmpty_whenCandidateIsImmediateTask() {
+    void findConflicts_shouldReturnEmpty_whenImmediateCandidateAndDeviceHasOnlyScheduledTask() {
+        // 定时任务处于待开始（CREATED）可能只是未来排期，不应阻断立即任务
         queryService.windows = List.of(existing("u1", "CREATED", 3, BEGIN, END));
 
-        assertThat(service.findConflicts(candidate("", 1, BEGIN, END))).isEmpty();
+        assertThat(service.findConflicts(candidate("", 1, 0L, 0L))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PREPARING", "QUEUED", "EXECUTING", "PAUSED"})
+    void findConflicts_shouldReturnOccupyingTask_whenImmediateCandidateAndDeviceBusy(String status) {
+        queryService.windows = List.of(existing("u1", "进行中任务", status, 3, BEGIN, END));
+
+        assertThat(service.findConflicts(candidate("", 1, 0L, 0L)))
+                .extracting(ConflictingTask::taskUuid, ConflictingTask::name)
+                .containsExactly(tuple("u1", "进行中任务"));
+    }
+
+    @Test
+    void findConflicts_shouldReturnPendingImmediateTask_whenImmediateCandidateAndAnotherImmediateCreated() {
+        queryService.windows = List.of(
+                existing("u1", "刚下发的立即任务", "CREATED", 1, 0L, 0L));
+
+        assertThat(service.findConflicts(candidate("", 1, 0L, 0L)))
+                .extracting(ConflictingTask::taskUuid, ConflictingTask::name)
+                .containsExactly(tuple("u1", "刚下发的立即任务"));
+    }
+
+    @Test
+    void findConflicts_shouldReturnEmpty_whenImmediateCandidateAndExistingParentRuleCreated() {
+        // 重复定时父任务只承载规则，不占用设备
+        queryService.windows = List.of(existing("u1", "CREATED", 2, BEGIN, END));
+
+        assertThat(service.findConflicts(candidate("", 1, 0L, 0L))).isEmpty();
+    }
+
+    @Test
+    void findConflicts_shouldReturnEmpty_whenImmediateCandidateAndExistingTaskTerminal() {
+        queryService.windows = List.of(existing("u1", "SUCCESS", 3, BEGIN, END));
+
+        assertThat(service.findConflicts(candidate("", 1, 0L, 0L))).isEmpty();
+    }
+
+    @Test
+    void findConflicts_shouldReturnEmpty_whenImmediateCandidateOnDifferentDevice() {
+        queryService.windows = List.of(
+                new FlightTaskWindow("u1", "其他设备任务", "SN999", "EXECUTING", 3, BEGIN, END, 0.0));
+
+        assertThat(service.findConflicts(candidate("", 1, 0L, 0L))).isEmpty();
+    }
+
+    @Test
+    void findConflicts_shouldExcludeSelf_whenImmediateCandidateEditingSameTask() {
+        queryService.windows = List.of(existing("self-uuid", "EXECUTING", 3, BEGIN, END));
+
+        assertThat(service.findConflicts(candidate("self-uuid", 1, 0L, 0L))).isEmpty();
     }
 
     @Test

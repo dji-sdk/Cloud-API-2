@@ -21,18 +21,20 @@ import java.util.Map;
 /**
  * 航线类型整数编码 → 中文标签映射。
  *
- * <p>编码取自 {@code skills/cloudapi2-frontend-component/references/wayline-editor.md}
- * 中的 {@code WAYLINE_TYPE} 定义：
+ * <p>编码取自 SDK 航线列表接口 {@code WaylineListItemResult.waylineTypes} 的后端枚举
+ * （见 SDK {@code WaylineDetailKmzData.waylineType} 文档，HYAPP-180929）：
  * <ul>
- *   <li>0  → 航点航线</li>
- *   <li>1  → 面状航线</li>
- *   <li>2  → 斜面航线</li>
- *   <li>3  → 几何体航线</li>
- *   <li>4  → 带状航线</li>
- *   <li>7  → 贴近摄影航线</li>
- *   <li>8  → AI 巡逻航线</li>
+ *   <li>0  → 航点航线（WAYPOINT）</li>
+ *   <li>1  → 面状航线，正射（MAPPING2D）</li>
+ *   <li>2  → 面状航线，倾斜（MAPPING3D）</li>
+ *   <li>3  → 带状航线（MAPPINGSTRIP）</li>
+ *   <li>4  → 斜面航线（MAPPING2D_Facade）</li>
+ *   <li>5  → 几何体航线（SOLID）</li>
+ *   <li>7  → 贴近摄影航线（MAPPING）</li>
+ *   <li>8  → AI 巡逻航线（AI_PATROL）</li>
  * </ul>
- * 未知编码统一返回"未知类型"。
+ * 注意：前端航线编辑器 {@code enabledWaylineTypes} 使用另一套编码（3=Solid、4=MappingStripe），
+ * 不能用于本映射。1、2 在前端展示上合并为"面状航线"。未知编码统一返回"未知类型"。
  *
  * @author DJI DevKit Team
  */
@@ -44,9 +46,10 @@ public final class WaylineTypeMapping {
     private static final Map<Integer, String> WAYLINE_TYPE_LABELS = Map.ofEntries(
             Map.entry(0, "航点航线"),
             Map.entry(1, "面状航线"),
-            Map.entry(2, "斜面航线"),
-            Map.entry(3, "几何体航线"),
-            Map.entry(4, "带状航线"),
+            Map.entry(2, "面状航线"),
+            Map.entry(3, "带状航线"),
+            Map.entry(4, "斜面航线"),
+            Map.entry(5, "几何体航线"),
             Map.entry(7, "贴近摄影航线"),
             Map.entry(8, "AI 巡逻航线")
     );

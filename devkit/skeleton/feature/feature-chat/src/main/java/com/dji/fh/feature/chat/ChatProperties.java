@@ -55,10 +55,10 @@ public class ChatProperties {
     private String systemPromptPath = "classpath:chat-system-prompt.txt";
 
     /**
-     * 轻量模型，用于 L0 只读查询。
-     * 默认使用 deepseek-v4-flash-private（tool calling 能力强），可通过 FH_CHAT_LIGHT_MODEL 环境变量覆盖。
+     * 轻量模型 ID，用于 L0 只读查询。
+     * 默认留空，由集成商通过 FH_CHAT_LIGHT_MODEL 或 fh.chat.light-model 指定。
      */
-    private String lightModel = "deepseek-v4-flash-private";
+    private String lightModel = "";
 
     /** RAG 子配置 */
     private Rag rag = new Rag();

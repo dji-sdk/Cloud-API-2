@@ -99,6 +99,74 @@ describe('useFlightAreaMap renderAreas', () => {
     document.body.removeChild(div)
   })
 
+  /** 构造一个禁降区折线 area，coordinates 与 width 可定制 */
+  function polylineArea(coordinates: unknown, width?: number): FlightArea {
+    return {
+      id: 'fa_line', name: '禁降折线', type: 'noland', status: 'enable',
+      content: {
+        type: 'Feature',
+        properties: width === undefined ? { color: '#FFA500' } : { color: '#FFA500', width },
+        geometry: { type: 'Polyline', coordinates } as FlightArea['content']['geometry'],
+      },
+      createdTime: 0, createdBy: '', updatedTime: 0, updatedBy: '',
+    }
+  }
+
+  async function renderOne(area: FlightArea, containerId: string) {
+    const { useFlightAreaMap } = await import('./useFlightAreaMap')
+    const div = document.createElement('div')
+    div.id = containerId
+    document.body.appendChild(div)
+    const { initMap, renderAreas } = useFlightAreaMap(containerId)
+    await initMap()
+    renderAreas([area])
+    document.body.removeChild(div)
+    return stub.viewer.entities.add.mock.calls
+  }
+
+  it('Polyline 类型 area（三层坐标）：以 corridor 渲染，宽度取 properties.width', async () => {
+    const calls = await renderOne(polylineArea([[[114.0, 22.0], [114.1, 22.1]]], 50), 'test-map-l1')
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0][0].corridor).toBeDefined()
+    expect(calls[0][0].corridor.width).toBe(50)
+    expect(calls[0][0].id).toBe('fa_line')
+  })
+
+  it('Polyline 同时带固定像素宽度的贴地细线：窄线在远景缩放下仍可见', async () => {
+    const calls = await renderOne(polylineArea([[[114.0, 22.0], [114.1, 22.1]]], 10), 'test-map-l0')
+
+    const entity = calls[0][0]
+    expect(entity.polyline).toBeDefined()
+    expect(entity.polyline.clampToGround).toBe(true)
+    expect(entity.polyline.width).toBeGreaterThan(0)
+  })
+
+  it('Polyline 缺少宽度：使用底座默认宽度 10 米', async () => {
+    const calls = await renderOne(polylineArea([[[114.0, 22.0], [114.1, 22.1]]]), 'test-map-l2')
+
+    expect(calls[0][0].corridor.width).toBe(10)
+  })
+
+  it('Polyline 兼容两层坐标 [[lng,lat],...]', async () => {
+    const calls = await renderOne(polylineArea([[114.0, 22.0], [114.1, 22.1]], 20), 'test-map-l3')
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0][0].corridor.width).toBe(20)
+  })
+
+  it('Polyline 点数不足 2 个：跳过，不抛错', async () => {
+    const calls = await renderOne(polylineArea([[[114.0, 22.0]]], 20), 'test-map-l4')
+
+    expect(calls).toHaveLength(0)
+  })
+
+  it('Polyline 坐标缺失：跳过，不抛错', async () => {
+    const calls = await renderOne(polylineArea(null, 20), 'test-map-l5')
+
+    expect(calls).toHaveLength(0)
+  })
+
   it('enterDrawMode 委托到 useFlightAreaDraw（不抛错）', async () => {
     const { useFlightAreaMap } = await import('./useFlightAreaMap')
     const div = document.createElement('div')

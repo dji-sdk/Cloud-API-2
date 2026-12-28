@@ -45,6 +45,15 @@ watch(() => store.selectedArea, (area) => {
     if (typeof coords[0] === 'number') flyTo(coords[0], coords[1])
     return
   }
+  if (geom.type === 'Polyline') {
+    // 折线：三层 [[[lng,lat],...]] 取第一条线；兼容两层，定位到点的平均位置
+    const raw = geom.coordinates as number[][] | number[][][]
+    const line = (Array.isArray(raw?.[0]?.[0]) ? raw[0] : raw) as number[][]
+    if (Array.isArray(line) && line.length > 0 && typeof line[0]?.[0] === 'number') {
+      flyTo(line.reduce((s, c) => s + c[0], 0) / line.length, line.reduce((s, c) => s + c[1], 0) / line.length)
+    }
+    return
+  }
   if (geom.type === 'Polygon' && Array.isArray(geom.coordinates?.[0]?.[0])) {
     const coords = geom.coordinates[0] as number[][]
     const lng = coords.reduce((s, c) => s + c[0], 0) / coords.length

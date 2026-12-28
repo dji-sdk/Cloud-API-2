@@ -33,7 +33,7 @@
   level: critical
 
 - id: private-sdk-jar-install
-  rule: 首次构建前必须 mvn install:install-file 安装 libs/amd64 或 libs/arm64 下的 flight-hub-sdk-3.3.7.jar 到本地 Maven 仓库（按本机架构选包）；检测 ~/.m2 是否已有
+  rule: 首次构建前必须 mvn install:install-file 安装 libs/amd64 或 libs/arm64 下的 flight-hub-sdk-3.4.0.jar 到本地 Maven 仓库（按本机架构选包）；检测 ~/.m2 是否已有
   violation: mvn package 找不到 SDK 依赖，构建失败
   level: critical
 

@@ -33,6 +33,7 @@ import static org.mockito.Mockito.when;
 
 import com.dji.fh.kernel.spi.event.DeviceOfflineEvent;
 import com.dji.fh.kernel.spi.event.DeviceOnlineEvent;
+import com.dji.fh.kernel.spi.event.DeviceType;
 import com.dji.fh.kernel.spi.event.KernelReadyEvent;
 import com.dji.fh.kernel.spi.event.SdkEventBus;
 import com.dji.flighthubsdk.FlightHubCallback;
@@ -47,6 +48,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -347,7 +351,8 @@ class RealSdkStarterTest {
                 "t", "test.example.com", "443", "wss://test", "info",
                 Duration.ofMillis(500), 1000L, Duration.ofSeconds(5),
                 Duration.ofSeconds(1), 2, "user_id", "your-auth-value",
-                Duration.ZERO, verifySsl, sslCaPath);
+                Duration.ZERO, verifySsl, sslCaPath, null
+                );
     }
 
     /**
@@ -638,5 +643,132 @@ class RealSdkStarterTest {
         verify(sdkInvoker).cancelListenDroneOnlineStatus(eq("SN-1"), eq(11));
         verify(sdkInvoker).cancelListenAircraftHMS(eq("SN-1"), eq(12));
         assertThat(starter.perDeviceListenIds()).doesNotContainKey("SN-1");
+    }
+
+    // ---------- 注册期间同步离线（HYAPP-217967 / GitHub #682）----------
+
+    @Test
+    void registerListens_shouldCancelAllIds_whenOfflineSyncDuringFirstListen() {
+        ListenLedger ledger = stubDroneListensWithSyncOffline("SN-RACE", 1);
+
+        starter.onNewDeviceOnline(onlineEvent("SN-RACE", DeviceType.DRONE));
+
+        assertThat(ledger.created).isNotEmpty();
+        assertThat(ledger.cancelled).containsExactlyInAnyOrderElementsOf(ledger.created);
+        assertThat(starter.perDeviceListenIds()).doesNotContainKey("SN-RACE");
+    }
+
+    @Test
+    void registerListens_shouldCancelAllIds_whenOfflineSyncDuringThirdListen() {
+        ListenLedger ledger = stubDroneListensWithSyncOffline("SN-RACE", 3);
+
+        starter.onNewDeviceOnline(onlineEvent("SN-RACE", DeviceType.DRONE));
+
+        assertThat(ledger.created).hasSizeGreaterThanOrEqualTo(3);
+        assertThat(ledger.cancelled).containsExactlyInAnyOrderElementsOf(ledger.created);
+        assertThat(starter.perDeviceListenIds()).doesNotContainKey("SN-RACE");
+    }
+
+    @Test
+    void registerListens_shouldCancelAllIds_whenOfflineAfterAllListensRegistered() {
+        ListenLedger ledger = stubDroneListensWithSyncOffline("SN-RACE", Integer.MAX_VALUE);
+
+        starter.onNewDeviceOnline(onlineEvent("SN-RACE", DeviceType.DRONE));
+        assertThat(starter.perDeviceListenIds().get("SN-RACE")).hasSize(5);
+        starter.onDeviceOffline(offlineEvent("SN-RACE", DeviceType.DRONE));
+
+        assertThat(ledger.created).hasSize(5);
+        assertThat(ledger.cancelled).containsExactlyInAnyOrderElementsOf(ledger.created);
+    }
+
+    @Test
+    void registerListens_shouldNotAccumulateIds_whenReconcileRepeatsWithSyncOffline() {
+        ListenLedger ledger = stubDroneListensWithSyncOffline("SN-RACE", 1);
+
+        // 模拟周期调和：快照 online → 注册 → 订阅回调同步 offline，反复多轮
+        for (int round = 0; round < 10; round++) {
+            starter.onNewDeviceOnline(onlineEvent("SN-RACE", DeviceType.DRONE));
+        }
+
+        assertThat(ledger.cancelled).containsExactlyInAnyOrderElementsOf(ledger.created);
+        assertThat(starter.perDeviceListenIds()).doesNotContainKey("SN-RACE");
+    }
+
+    @Test
+    void registerListens_shouldCancelAllIds_whenDockOfflineSyncDuringOnlineListen() {
+        ListenLedger ledger = new ListenLedger();
+        when(sdkInvoker.listenDockLocation(eq("DOCK-RACE"), any()))
+                .thenAnswer(inv -> ledger.create());
+        when(sdkInvoker.listenDockOnlineStatus(eq("DOCK-RACE"), any())).thenAnswer(inv -> {
+            int id = ledger.create();
+            starter.onDeviceOffline(offlineEvent("DOCK-RACE", DeviceType.DOCK));
+            return id;
+        });
+        doAnswer(inv -> ledger.cancelled.add(inv.<Integer>getArgument(1)))
+                .when(sdkInvoker).cancelListenDockLocation(eq("DOCK-RACE"), anyInt());
+        doAnswer(inv -> ledger.cancelled.add(inv.<Integer>getArgument(1)))
+                .when(sdkInvoker).cancelListenDockOnlineStatus(eq("DOCK-RACE"), anyInt());
+
+        starter.onNewDeviceOnline(onlineEvent("DOCK-RACE", DeviceType.DOCK));
+
+        assertThat(ledger.created).hasSize(2);
+        assertThat(ledger.cancelled).containsExactlyInAnyOrderElementsOf(ledger.created);
+        assertThat(starter.perDeviceListenIds()).doesNotContainKey("DOCK-RACE");
+    }
+
+    /**
+     * 记录 listen 创建的 id 与实际 cancel 的 id，用于断言"创建数 == 取消数"。
+     */
+    private static final class ListenLedger {
+        private final AtomicInteger seq = new AtomicInteger(100);
+        private final Set<Integer> created = ConcurrentHashMap.newKeySet();
+        private final Set<Integer> cancelled = ConcurrentHashMap.newKeySet();
+
+        int create() {
+            int id = seq.incrementAndGet();
+            created.add(id);
+            return id;
+        }
+    }
+
+    /**
+     * 桩 5 个 drone listen：每轮注册的第 {@code offlineAtCall} 次 listen 返回有效 id 之前，同步触发该 sn 的离线事件
+     * （模拟 SDK 在订阅返回前同步回调 offline）。{@code offlineAtCall} 取 MAX_VALUE 表示不触发。
+     */
+    private ListenLedger stubDroneListensWithSyncOffline(String sn, int offlineAtCall) {
+        ListenLedger ledger = new ListenLedger();
+        AtomicInteger calls = new AtomicInteger();
+        org.mockito.stubbing.Answer<Integer> answer = inv -> {
+            int id = ledger.create();
+            if (calls.incrementAndGet() == offlineAtCall) {
+                calls.set(0);  // 每轮注册重新计数，支持多轮调和场景
+                starter.onDeviceOffline(offlineEvent(sn, DeviceType.DRONE));
+            }
+            return id;
+        };
+        when(sdkInvoker.listenDroneOnlineStatus(eq(sn), any())).thenAnswer(answer);
+        when(sdkInvoker.listenAircraftHMS(eq(sn), any())).thenAnswer(answer);
+        when(sdkInvoker.listenAircraftLocation(eq(sn), any())).thenAnswer(answer);
+        when(sdkInvoker.listenAircraftBatteryInfo(eq(sn), any())).thenAnswer(answer);
+        when(sdkInvoker.listenAircraftAttitude(eq(sn), any())).thenAnswer(answer);
+        doAnswer(inv -> ledger.cancelled.add(inv.<Integer>getArgument(1)))
+                .when(sdkInvoker).cancelListenDroneOnlineStatus(eq(sn), anyInt());
+        doAnswer(inv -> ledger.cancelled.add(inv.<Integer>getArgument(1)))
+                .when(sdkInvoker).cancelListenAircraftHMS(eq(sn), anyInt());
+        doAnswer(inv -> ledger.cancelled.add(inv.<Integer>getArgument(1)))
+                .when(sdkInvoker).cancelListenAircraftLocation(eq(sn), anyInt());
+        doAnswer(inv -> ledger.cancelled.add(inv.<Integer>getArgument(1)))
+                .when(sdkInvoker).cancelListenAircraftBatteryInfo(eq(sn), anyInt());
+        doAnswer(inv -> ledger.cancelled.add(inv.<Integer>getArgument(1)))
+                .when(sdkInvoker).cancelListenAircraftAttitude(eq(sn), anyInt());
+        return ledger;
+    }
+
+    private static DeviceOnlineEvent onlineEvent(String sn, DeviceType type) {
+        return new DeviceOnlineEvent("real-sdk", sn, type, null, null);
+    }
+
+    private static DeviceOfflineEvent offlineEvent(String sn, DeviceType type) {
+        return new DeviceOfflineEvent("real-sdk", sn, type, "heartbeat");
     }
 }

@@ -22,6 +22,7 @@
         <module>feature/feature-user</module>
         <module>feature/feature-flight-area</module>
         <module>feature/feature-dashboard</module>
+        <module>feature/feature-fov-demo</module>
         <module>feature/feature-wayline</module>
         <module>app/fh-skeleton-app</module>
     </modules>
@@ -42,9 +43,9 @@
         <checkstyle.config.location>
             ${maven.multiModuleProjectDirectory}/../config/checkstyle.xml
         </checkstyle.config.location>
-        <spring-boot.version>3.4.1</spring-boot.version>
-        <spring-ai.version>1.1.8</spring-ai.version>
-        <jakarta-servlet.version>6.0.0</jakarta-servlet.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
+        <spring-ai.version>2.1.1</spring-ai.version>
+        <jakarta-servlet.version>6.1.0</jakarta-servlet.version>
         <junit.version>5.10.2</junit.version>
         <!-- 安全发布专项修复（SC-P1-01）：assertj-core 3.25.3 含 XXE 漏洞（GHSA-rqfh-9r24-8c9r），升级至 3.27.7 -->
         <assertj.version>3.27.7</assertj.version>
@@ -52,6 +53,16 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- Jackson 2 兼容层版本基线（H-02）：骨架中仍有模块直接使用
+                 com.fasterxml.jackson.*（Jackson 3 迁移另行安排）；该 BOM 必须声明在
+                 spring-boot-dependencies 之前以覆盖 Boot 4 BOM 管理的 2.21.9。 -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>2.21.10</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>

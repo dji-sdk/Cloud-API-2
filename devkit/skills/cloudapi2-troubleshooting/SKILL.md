@@ -69,7 +69,7 @@ diag.sh session set <id> remote_host="diag@192.0.2.10" docker_container="skeleto
 
 **确认采集目标后，AI 必须立即主动执行 `session collect`，不要等待用户下达"打包"或"采集"指令。** 整个 session 闭环（start → set → collect → preview → confirm → issue）由 AI 一气呵成推进，每一步完成后主动进入下一步，用户只需在关键节点（如 confirm 确认脱敏、补充复现步骤）做人工决策。
 
-**`docker_container` 很重要**：私有化部署的微服务（skeleton-server、pf-notify-service 等）以容器形式运行，SDK 日志在容器内部（如 `/app/flight_hub_sdk_*.log`），宿主机路径找不到。不指定容器名 → SDK 日志采集缺失 → 判级 L3。指定后脚本会自动进入容器内搜索 SDK 日志文件并取末 200 行。
+**`docker_container` 很重要**：私有化部署的微服务（skeleton-server、notify-service 等）以容器形式运行，SDK 日志在容器内部（如 `/app/flight_hub_sdk_*.log`），宿主机路径找不到。不指定容器名 → SDK 日志采集缺失 → 判级 L3。指定后脚本会自动进入容器内搜索 SDK 日志文件并取末 200 行。
 
 如果用户不确定容器名，AI 应主动通过 SSH 执行 `docker ps | grep -iE 'skeleton|pf-'` 帮助确认。
 
@@ -82,8 +82,8 @@ sessions/<id>/
   evidence.txt               # 环境摘要（env/disk/network/process/容器列表）
   logs/
     pf-devkit-skeleton-server.txt   # skeleton-server 容器日志（主后端/SDK）
-    pf-notify-service.txt           # 通知服务容器日志
-    pf-beacon-reporter.txt          # 埋点上报容器日志
+    notify-service.txt              # 通知服务容器日志
+    beacon-reporter.txt             # 埋点上报容器日志
     sdk-log.txt                     # SDK 日志（从主容器内提取）
   session-<id>-logs.zip      # 上述所有文件打包
 ```
@@ -101,9 +101,9 @@ Loki 查询自动带上 session 的 `trace_id` 作为过滤条件（如果有）
 
 日志文件头部标注来源，便于判断采集质量：
 ```
-# Container: pf-beacon-reporter — 埋点上报
+# Container: beacon-reporter — 埋点上报
 # Source: Loki (http://192.0.2.10:30828)
-# Query: container_name=~"pf-beacon-reporter" |~ "26f1b1f6"
+# Query: container_name=~"beacon-reporter" |~ "26f1b1f6"
 # Time range: last 60m, limit 500
 ```
 

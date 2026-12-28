@@ -313,21 +313,18 @@ describe('useFlightTaskForm', () => {
       expect(form.resumableEnabled).toBe(false)
     })
 
-    it('applyDetail：重复定时应显式回填 repeatType=daily / repeatInterval=1，与界面展示保持一致', () => {
+    it('applyDetail：PaaS 定时任务（task_type=2）回填为单次定时，不臆造周期配置', () => {
       const { form, applyDetail } = useForm()
       dirtyForm(form)
 
       applyDetail(makeDetail({ taskType: 2, beginAt: 1800000000, endAt: 1800172800 }))
 
-      expect(form.strategy).toBe('repeat')
+      // PaaS 把单次定时任务回显为 2（条件任务），不是重复规则父任务
+      expect(form.strategy).toBe('once')
       expect(form.beginAt).toBe(1800000000)
-      // 详情接口的 endAt 是平台推导出的单次执行窗口，非用户设置的重复规则截止时间，
-      // 不预填，交由用户在编辑页重新确认
       expect(form.endAt).toBeNull()
-      // 详情接口不返回周期配置，只能取保守默认值；必须显式写入，
-      // 否则 StrategySection 显示「每天 / 1」而实际提交不含 interval
-      expect(form.repeatType).toBe('daily')
-      expect(form.repeatInterval).toBe(1)
+      expect(form.repeatType).toBeNull()
+      expect(form.repeatInterval).toBeNull()
     })
 
     it('applyDetail：截止时间等于开始时间时按单次定时处理，不残留周期配置', () => {
@@ -384,7 +381,7 @@ describe('useFlightTaskForm', () => {
       expect(form.resumableEnabled).toBe(false)
     })
 
-    it('applyDetail：重复策略下不应从详情预填截止时间，loadedEndAt 保持 null', () => {
+    it('applyDetail：不应从详情预填截止时间，loadedEndAt 保持 null', () => {
       const { form, applyDetail, loadedEndAt } = useForm()
 
       applyDetail(makeDetail({ taskType: 2, beginAt: 1800000000, endAt: 1800172800 }))
@@ -467,12 +464,14 @@ describe('useFlightTaskForm', () => {
     })
 
     it('buildRequest：编辑时未填写截止时间不应写回 end_at', () => {
-      const { applyDetail, buildRequest } = useForm()
+      const { form, applyDetail, buildRequest } = useForm()
       applyDetail(buildDetail({
         taskType: 2,
         beginAt: 1800000000,
         endAt: 1800172800,
       }))
+      // PaaS 详情的 2 是单次定时；这里显式切到重复策略，验证 loadedEndAt 的回传判定
+      form.strategy = 'repeat'
 
       const req = buildRequest()
 
@@ -489,6 +488,7 @@ describe('useFlightTaskForm', () => {
         beginAt: 1800000000,
         endAt: 1800172800,
       }))
+      form.strategy = 'repeat'
 
       form.endAt = 1800259200
       const req = buildRequest()
@@ -496,7 +496,7 @@ describe('useFlightTaskForm', () => {
       expect(req.end_at).toBe(1800259200)
     })
 
-    it('buildRequest：单次定时应只带 begin_at，且 repeat_type 归零', () => {
+    it('buildRequest：单次定时按 PaaS 协议发送 task_type=2，begin_at 与 end_at 相等，且 repeat_type 归零', () => {
       const { form, buildRequest } = useForm()
       fillTimedForm(form)
       form.strategy = 'once'
@@ -506,10 +506,11 @@ describe('useFlightTaskForm', () => {
 
       const req = buildRequest()
 
-      expect(req.task_type).toBe(3)
+      expect(req.task_type).toBe(2)
       expect(req.repeat_type).toBe(0)
       expect(req.begin_at).toBe(1800000000)
-      expect(req.end_at).toBeUndefined()
+      // end_at 缺省会让平台把 latest_begin_at 落成零值，任务在 begin_at 前约 1 小时被判过期
+      expect(req.end_at).toBe(1800000000)
       expect(req.interval).toBeUndefined()
     })
 
@@ -571,7 +572,9 @@ describe('useFlightTaskForm', () => {
 
       const req = buildRequest()
 
-      expect(req.task_type).toBe(5)
+      // PaaS 无连续执行类型（平台拒绝 5），表单已置灰该策略；仅编辑历史任务时会走到这里，
+      // 平台编辑接口统一按定时任务处理
+      expect(req.task_type).toBe(2)
       expect(req.min_battery_capacity).toBe(30)
       expect(req.continuous_task_periods).toEqual([[0, 3600]])
     })
@@ -594,16 +597,16 @@ describe('useFlightTaskForm', () => {
     })
   })
 
-  it('buildRequest_shouldMapStrategyToPlatformTaskType', () => {
+  it('buildRequest_shouldMapStrategyToPaasTaskType', () => {
     const { form, buildRequest } = useForm()
 
-    // 对齐 es-task-management 的 TaskType 枚举：三种定时策略必须各占一个类型值，
-    // 全部塌缩成 2 会让平台把单次/连续任务当成重复规则父任务处理
+    // 对齐 PaaS 创建协议（es-task-management isValidPaasTaskType）：只接受 1=立即 / 2=条件（定时）。
+    // 发送 3 / 5 会被平台直接拒绝为 200101 param is invalid
     const expected: Array<[FlightTaskFormData['strategy'], number]> = [
       ['immediate', 1],
+      ['once', 2],
       ['repeat', 2],
-      ['once', 3],
-      ['continuous', 5],
+      ['continuous', 2],
     ]
 
     for (const [strategy, taskType] of expected) {
@@ -612,15 +615,14 @@ describe('useFlightTaskForm', () => {
     }
   })
 
-  it('applyDetail_shouldPreferRepeatStrategy_whenDetailTaskTypeIsTwo', () => {
+  it('applyDetail_shouldPreferOnceStrategy_whenDetailTaskTypeIsTwo', () => {
     const { form, applyDetail } = useForm()
 
     applyDetail(buildDetail({ taskType: 2, beginAt: 1800000000, endAt: 1800172800 }))
 
-    // 2 是重复规则父任务，详情返回的 beginAt/endAt 只是该规则的边界。
-    // 窗口必须非塌缩（endAt > beginAt）：塌缩或缺失时 applyDetail 会退回单次定时，
-    // 避免把零长度窗口写回平台（对应 master 侧的「截止时间等于开始时间」用例）。
-    expect(form.strategy).toBe('repeat')
+    // PaaS 把单次定时任务回显为 task_type=2（条件任务），编辑时应回填为单次定时
+    expect(form.strategy).toBe('once')
+    expect(form.beginAt).toBe(1800000000)
   })
 
   it('applyDetail_shouldPreferOnceStrategy_whenDetailTaskTypeIsThree', () => {

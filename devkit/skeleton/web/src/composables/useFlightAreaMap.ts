@@ -19,12 +19,45 @@ import type { FlightArea } from '@/types/flightArea'
 import type { DrawnGeometry } from '@/types/flightArea'
 import { FLIGHT_AREA_COLORS, DISABLED_AREA_COLOR } from '@/types/flightArea'
 import { applyBaseImagery } from '@/utils/cesiumImagery'
-import { useFlightAreaDraw } from '@/composables/useFlightAreaDraw'
+import { useFlightAreaDraw, type DrawShape } from '@/composables/useFlightAreaDraw'
+
+/** 折线（禁降区）缺省缓冲宽度（米），与底座默认值一致，底座允许范围 [10, 100] */
+const DEFAULT_POLYLINE_WIDTH = 10
+
+/** 折线渲染填充透明度：线带比面区域窄，需比面填充更实才看得清 */
+const POLYLINE_ALPHA = 0.6
+
+/** 折线中心细线的屏幕像素宽度：缓冲带只有 10 米时远景下不足 1 像素，靠它保证任何缩放都可见 */
+const POLYLINE_CENTER_LINE_PIXELS = 3
+
+/** 构成一条折线至少需要的点数 */
+const MIN_POLYLINE_POINTS = 2
+
+/**
+ * 把底座折线坐标规范成「线段列表」。
+ * 底座为三层 [[[lng,lat],...]]（每个元素是一条线），兼容两层 [[lng,lat],...]（视为一条线）。
+ *
+ * @param raw 几何 coordinates
+ * @return 每条线的点列表；格式不合法或点数不足的线被丢弃
+ */
+function toPolylines(raw: unknown): number[][][] {
+  if (!Array.isArray(raw) || raw.length === 0) return []
+  const lines: unknown[] = Array.isArray(raw[0]) && Array.isArray((raw[0] as unknown[])[0]) ? raw : [raw]
+  return lines
+    .filter((line): line is number[][] => Array.isArray(line) && line.every(p => Array.isArray(p) && typeof p[0] === 'number'))
+    .filter(line => line.length >= MIN_POLYLINE_POINTS)
+}
 
 export function useFlightAreaMap(containerId: string) {
   const viewer = ref<Cesium.Viewer | null>(null)
   const ready = ref(false)
-  const { enterDrawMode: drawEnter, cancelDraw: drawCancel } = useFlightAreaDraw(viewer)
+  const {
+    enterDrawMode: drawEnter,
+    cancelDraw: drawCancel,
+    finishDraw,
+    drawingShape,
+    drawPointCount,
+  } = useFlightAreaDraw(viewer)
 
   async function initMap(): Promise<void> {
     // 防止重复调用泄漏 Viewer 实例
@@ -113,6 +146,11 @@ export function useFlightAreaMap(containerId: string) {
         continue
       }
 
+      if (geom.type === 'Polyline') {
+        addPolylineEntities(v, area, toPolylines(geom.coordinates), colorHex)
+        continue
+      }
+
       if (geom.type !== 'Polygon') continue
 
       const rings = geom.coordinates as number[][][]
@@ -139,8 +177,35 @@ export function useFlightAreaMap(containerId: string) {
     }
   }
 
+  /**
+   * 渲染禁降区折线：按 properties.width 画成贴地带状区域。
+   * 多条线时第一条沿用区域 id，其余追加序号避免实体 id 冲突。
+   */
+  function addPolylineEntities(v: Cesium.Viewer, area: FlightArea, lines: number[][][], colorHex: string): void {
+    const width = area.content?.properties?.width || DEFAULT_POLYLINE_WIDTH
+    const material = Cesium.Color.fromCssColorString(colorHex).withAlpha(POLYLINE_ALPHA)
+    lines.forEach((line, index) => {
+      const positions = Cesium.Cartesian3.fromDegreesArray(line.flatMap(c => [c[0], c[1]]))
+      v.entities.add({
+        id: index === 0 ? area.id : `${area.id}#${index}`,
+        corridor: {
+          positions,
+          width,
+          material,
+          classificationType: Cesium.ClassificationType.TERRAIN,
+        },
+        polyline: {
+          positions,
+          width: POLYLINE_CENTER_LINE_PIXELS,
+          material: Cesium.Color.fromCssColorString(colorHex),
+          clampToGround: true,
+        },
+      })
+    })
+  }
+
   /** 进入绘制模式，委托给 useFlightAreaDraw */
-  function enterDrawMode(shape: 'polygon' | 'circle', onDone: (g: DrawnGeometry) => void): void {
+  function enterDrawMode(shape: DrawShape, onDone: (g: DrawnGeometry) => void): void {
     drawEnter(shape, onDone)
   }
 
@@ -164,7 +229,10 @@ export function useFlightAreaMap(containerId: string) {
     ready.value = false
   }
 
-  return { viewer, ready, initMap, renderAreas, flyTo, destroy, enterDrawMode, cancelDraw }
+  return {
+    viewer, ready, initMap, renderAreas, flyTo, destroy,
+    enterDrawMode, cancelDraw, finishDraw, drawingShape, drawPointCount,
+  }
 }
 
 /** useFlightAreaMap 返回值类型，供 provide/inject 共享单一 Viewer 实例 */

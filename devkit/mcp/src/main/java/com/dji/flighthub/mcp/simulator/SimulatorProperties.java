@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 import java.util.Set;
 
 /**
- * 承载连接 pf-device-simulator-service 所需的配置项。
+ * 承载连接设备模拟器服务所需的配置项。
  *
  * <p>base-url 与 username 保留本地开发零配置默认值；password 无默认值
  * （安全审计 F-02 整改）：公知弱密码不得作为代码内 fallback，未显式配置

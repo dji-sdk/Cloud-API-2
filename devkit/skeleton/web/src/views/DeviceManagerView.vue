@@ -15,12 +15,14 @@
 -->
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { getRuntimeConfig } from '@/utils/runtimeConfig'
 import { useFH2Config, toWebSocketUrl } from '@/composables/useFH2Config'
 import { useSDKLoader } from '@/composables/useSDKLoader'
 import { injectLink, injectScriptUMD } from '@/utils/sdk'
+import { captureDeviceSdkGlobals, restoreDeviceSdkGlobals, stripDeviceSdkGlobals } from '@/composables/useDeviceSdkStyleGuard'
 import { formatUnknownError } from '@/utils/paasMessages'
+import { buildSdkAuth } from '@/utils/sdkAuth'
 import { usePaasAvailability, describePaasUnavailability } from '@/composables/usePaasAvailability'
 import SDKLoadingMask from '@/components/SDKLoadingMask.vue'
 import DevicesView from '@/views/DevicesView.vue'
@@ -36,7 +38,13 @@ function isDeviceSdkEnabled(): boolean {
   return getRuntimeConfig('FH2_DEVICE_SDK_ENABLED', 'true') !== 'false'
 }
 
+// 离开页面时抹掉 SDK 留在 html/body 的主题副作用（HYAPP-212697），下次进入前由 onMounted 恢复
+onUnmounted(stripDeviceSdkGlobals)
+
 onMounted(async () => {
+  // SDK 的主题初始化只在首次 setup 执行，重进页面必须先恢复被抹掉的主题副作用
+  restoreDeviceSdkGlobals()
+
   if (!isDeviceSdkEnabled()) {
     useFallback.value = true
     markReady()
@@ -80,13 +88,7 @@ onMounted(async () => {
     const wsUrl = cfg.wssUrl
 
     // ⑤ 鉴权配置（闭包形式，每次请求动态读取 token）
-    const auth = {
-      authKeys: ['X-User-Token', ...(cfg.sdkAuthKey ? [cfg.sdkAuthKey] : [])],
-      headers: () => ({
-        'X-User-Token': localStorage.getItem('x-user-token') ?? '',
-        ...(cfg.sdkAuthKey ? { [cfg.sdkAuthKey]: cfg.sdkAuthValue } : {}),
-      }),
-    }
+    const auth = buildSdkAuth(cfg.sdkAuthKey, cfg.sdkAuthValue)
 
     // ⑥ 初始化设备管理（自动检测 API 版本：新版两步 setupDeviceManager→mountDeviceList / 旧版一步 init）
     const antThemeBaseUrl = `${cfg.address}/paasjs-demo/device-manager-sdk/ant-theme`
@@ -129,6 +131,9 @@ onMounted(async () => {
     fallbackReason.value = describePaasUnavailability(paas.availability.value) || formatUnknownError(e)
     useFallback.value = true
     markReady()
+  } finally {
+    // 记录 SDK 实际改写的 html 共享主题变量，离开时恢复原值，防止污染深色小窗。
+    captureDeviceSdkGlobals()
   }
 })
 </script>

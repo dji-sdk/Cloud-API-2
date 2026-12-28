@@ -303,8 +303,7 @@ public class ChatAutoConfiguration {
                 && properties.getLightModel() != null
                 && !properties.getLightModel().isBlank()) {
             builder.defaultOptions(AnthropicChatOptions.builder()
-                    .model(properties.getLightModel())
-                    .build());
+                    .model(properties.getLightModel()));
             LOG.info("lightChatClient：使用 haiku 模型={}, 只读工具数={}",
                     properties.getLightModel(), readOnlyTools.size());
         } else {

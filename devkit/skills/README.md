@@ -8,6 +8,7 @@
 |-------|------|------|------|
 | [`cloudapi2-sdk-core`](cloudapi2-sdk-core/) | 水平基础 | 后端 Java SDK | 6 条核心规则 + 7 场景范本 + 代码模板，教 AI 写正确的 SDK 集成代码 |
 | [`cloudapi2-frontend-component`](cloudapi2-frontend-component/) | 水平基础 | 前端组件 | FH2 PaaS 4 大前端组件（航线/驾驶舱/设备/回放）接入助手 |
+| [`cloudapi2-map-frontend`](cloudapi2-map-frontend/) | 水平基础 | 地图前端组件 | 独立地图 SDK `MapView` 接入（三维地图底座 + 涂鸦/飞行区/模型/拓扑插件） |
 | [`cloudapi2-mcp-guide`](cloudapi2-mcp-guide/) | 水平基础 | MCP 工具路由 | 教 AI 在运行时选对 MCP Tool、编排多步调用 |
 | [`cloudapi2-device-management`](cloudapi2-device-management/) | 垂直场景 | 设备管理 | 设备管理模块扩展（OSD 订阅/HMS 告警/feature 模块创建） |
 | [`cloudapi2-sei-osd`](cloudapi2-sei-osd/) | 垂直场景 | SEI/OSD 遥测 | 帧级位置数据(SEI) + 设备遥测(OSD) 接入，含前端 Cesium 可视化 |
@@ -50,7 +51,7 @@ claude plugin install superpowers
 
 ### 方式 1：Plugin 一键安装（推荐）
 
-本套 Skill 已打包为 `cloudapi2@dji` Plugin（marketplace 名 `dji`，plugin 名 `cloudapi2`），一次安装即可获得全部 13 个安装可用 Skill。
+本套 Skill 已打包为 `cloudapi2@dji` Plugin（marketplace 名 `dji`，plugin 名 `cloudapi2`），一次安装即可获得全部 14 个安装可用 Skill。
 
 #### 前置条件
 
@@ -72,7 +73,7 @@ claude plugin marketplace add https://github.com/dji-sdk/Cloud-API-2.git
 claude plugin install cloudapi2@dji
 ```
 
-> 此命令启用 `cloudapi2` plugin（包含全部 13 个安装可用 Skill）。安装完成后新开会话即生效。
+> 此命令启用 `cloudapi2` plugin（包含全部 14 个安装可用 Skill）。安装完成后新开会话即生效。
 
 #### 第 3 步：验证安装
 
@@ -185,6 +186,7 @@ for d in skills/cloudapi2-*/; do cp -r "$d" .github/skills/; done
 | "帮我初始化 DJI Cloud API 2 SDK" | `cloudapi2-sdk-core` | 提到 initialize 返回值检查 |
 | "让无人机飞到这个坐标" | `cloudapi2-mcp-guide` | 提到 fh_flyto / fh_control_acquire |
 | "接入航线编辑器组件" | `cloudapi2-frontend-component` | 提到 WaylineEditor / paas.js |
+| "接入 MapView 地图组件" | `cloudapi2-map-frontend` | 提到 map-sdk/index.js / IMapViewOptions |
 | "添加 OSD 订阅功能" | `cloudapi2-device-management` | 提到 @EventListener / OsdUpdateEvent |
 | "怎么获取帧级位置数据" | `cloudapi2-sei-osd` | 提到 SEI / subscribeArSeiInfo |
 | "写代码创建一个圆形限飞区" | `cloudapi2-map` | 提到 `SafetyServiceModule` / `createCustomizedFlightAreas` / `syncCustomizedFlightAreas` |
@@ -214,7 +216,7 @@ for d in skills/cloudapi2-*/; do cp -r "$d" .github/skills/; done
 
 **Q: 可以只安装部分 Skill 吗？**
 
-Plugin 模式安装全部 13 个安装可用 Skill（推荐）。如果只需要部分 Skill，使用方式 3 手动拷贝指定的 Skill 目录。
+Plugin 模式安装全部 14 个安装可用 Skill（推荐）。如果只需要部分 Skill，使用方式 3 手动拷贝指定的 Skill 目录。
 
 ---
 

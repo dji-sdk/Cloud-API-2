@@ -13,11 +13,28 @@
 # 平台由 docker build --platform 指定，不在 FROM 内硬编码
 # 避免 BuildKit 绕过 registry-mirrors 直拉 Docker Hub
 FROM eclipse-temurin:17-jre-jammy
+ARG TARGETARCH
 
 LABEL maintainer="DJI DevKit Team"
 LABEL description="FH Skeleton — runtime-only image for local deploy"
 
 WORKDIR /app
+
+# fov-demo 直播需要支持 WHIP 的新版 ffmpeg（Ubuntu jammy 自带的 4.4 不含 whip muxer）。
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl xz-utils ca-certificates \
+    && case "${TARGETARCH:-amd64}" in \
+         amd64) FFMPEG_ARCH=linux64 ;; \
+         arm64) FFMPEG_ARCH=linuxarm64 ;; \
+         *) echo "不支持的 TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+       esac \
+    && curl -fsSL -o /tmp/ffmpeg.tar.xz \
+         "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-${FFMPEG_ARCH}-gpl.tar.xz" \
+    && mkdir -p /opt/ffmpeg \
+    && tar -xJf /tmp/ffmpeg.tar.xz -C /opt/ffmpeg --strip-components=1 \
+    && ln -sf /opt/ffmpeg/bin/ffmpeg /usr/local/bin/ffmpeg \
+    && ln -sf /opt/ffmpeg/bin/ffprobe /usr/local/bin/ffprobe \
+    && rm -rf /tmp/ffmpeg.tar.xz /var/lib/apt/lists/*
 
 # 复制本地预编译的 fat jar
 COPY skeleton/app/fh-skeleton-app/target/fh-skeleton-app-*.jar app.jar
@@ -26,7 +43,7 @@ COPY skeleton/app/fh-skeleton-app/target/fh-skeleton-app-*.jar app.jar
 # SDK 按架构分两个包（jar 内 lib/linux-x86_64 与 lib/linux-aarch64 各缺一半），
 # 故必须显式指定 SDK_ARCH，且该架构要与本地 mvn 编译时安装的 jar 保持一致
 ARG SDK_ARCH
-COPY libs/${SDK_ARCH}/flight-hub-sdk-3.3.7.jar /tmp/sdk.jar
+COPY libs/${SDK_ARCH}/flight-hub-sdk-3.4.0.jar /tmp/sdk.jar
 RUN case "${SDK_ARCH}" in \
       amd64) SDK_LIB_DIR=linux-x86_64 ;; \
       arm64) SDK_LIB_DIR=linux-aarch64 ;; \

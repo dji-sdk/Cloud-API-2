@@ -45,6 +45,13 @@
       height: 100%;
       min-height: 0;
     }
+    /*
+     * 覆盖层必须整层穿透：pointer-events 可继承，容器设为 none 后内层
+     * #uranus-wayline-app 及其子节点会继承穿透，鼠标事件才能落到下层 Cesium。
+     * ⚠️ 禁止给 #uranus-wayline-app 或其后代补 pointer-events: auto —— 会变成事件
+     *    黑洞吃掉地图点击，表现为「能新建航线，但不能编辑 / 不能点地图设起飞点」，
+     *    且不会抛 5001/6000 等错误码、Console 无报错。
+     */
     .project-details .right-micro-app #wayline-app-container {
       position: absolute;
       top: 0;
@@ -68,7 +75,9 @@
             <div id="map-app-global" class="map-app-container"></div>
           </div>
         </div>
-        <div id="wayline-app-container"></div>
+        <div id="wayline-app-container">
+          <div id="uranus-wayline-app"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -77,6 +86,11 @@
     ====== 资源加载 ======
     paas.js 和 SDK 均由 JS 动态加载（地址统一从 CONFIG.frontHost 派生），
     避免 script 标签与 CONFIG 不一致。
+
+    ⚠️ paas.js 动态插入时必须满足两点，否则 window.FH2 永远不会出现：
+       1. script 必须带 fh2 属性（paas.js 靠它反推前端 base 路径）
+       2. 插入时机晚于 DOMContentLoaded 时，onload 后须补发该事件
+       详见下方 loadPaasScript()。
 
     ⚠️ 本页面不支持 file:// 协议，必须通过 HTTP 服务访问：
        python3 -m http.server 8080
@@ -114,7 +128,9 @@
     ;(async function main() {
       try {
         // 动态加载 paas.js（地址统一由 CONFIG.frontHost 派生）
-        await loadScript(CONFIG.frontHost + '/paas.js')
+        // 注意：必须走 loadPaasScript（带 fh2 属性 + 补发 DOMContentLoaded），
+        // 不能用普通 loadScript，否则 window.FH2 永远不会出现
+        await loadPaasScript(CONFIG.frontHost + '/paas.js')
         console.log('[FH2] paas.js 已加载，等待 WASM 初始化...')
         await waitForFH2(30000)
         console.log('[FH2] window.FH2 就绪')
@@ -132,8 +148,8 @@
           locale: { language: 'zh' },
         })
 
-        // 挂载
-        editor.mount(document.getElementById('wayline-app-container'))
+        // 挂载（官方 demo 一致：挂到内层 #uranus-wayline-app，不是外层容器）
+        editor.mount(document.getElementById('uranus-wayline-app'))
 
         // 加载地图（edit 模式必须）
         await editor.loadMap()
@@ -164,9 +180,33 @@
           if (window.FH2) { clearInterval(timer); resolve() }
           else if (Date.now() - start > timeout) {
             clearInterval(timer)
-            reject(new Error('Timeout: window.FH2 未就绪，检查 paas.js 是否加载成功'))
+            reject(new Error('Timeout: window.FH2 未就绪。请检查：① paas.js script 是否带 fh2 属性 ② 动态插入后是否补发了 DOMContentLoaded'))
           }
         }, 100)
+      })
+    }
+
+    /**
+     * 动态加载 paas.js —— 必须同时满足两点，否则 window.FH2 永远不会出现：
+     * 1. script 必须带 fh2 属性：paas.js 靠 script[hasAttribute("fh2")] 反推 base 路径，
+     *    缺省时注入的 paas-core.*.js / Cesium-* / paas.css 会按当前页面 origin 请求 → 404。
+     * 2. paas.js 只在 DOMContentLoaded 回调里注入 paas-core.js；动态插入时该事件往往
+     *    已触发，需在 onload 后手动补发一次，否则监听器永不执行 → window.FH2 永不出现。
+     * 关键行为与 skeleton/web 的 useFH2.ts 一致（示例未做幂等去重，单次调用足够）。
+     */
+    function loadPaasScript(src) {
+      return new Promise(function(resolve, reject) {
+        var s = document.createElement('script')
+        s.src = src
+        s.setAttribute('fh2', '')                       // 第 1 点：必须带 fh2 属性
+        s.onload = function() {
+          if (document.readyState !== 'loading') {       // 第 2 点：解析期已过则补发
+            document.dispatchEvent(new Event('DOMContentLoaded'))
+          }
+          resolve()
+        }
+        s.onerror = function() { reject(new Error('加载失败: ' + src)) }
+        document.head.appendChild(s)
       })
     }
 

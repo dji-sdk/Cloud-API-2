@@ -32,8 +32,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.autoconfigure.domain.EntityScan;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.ContextConfiguration;
 
@@ -331,6 +331,60 @@ class UserServiceTest {
                 .hasMessageContaining("管理员");
     }
 
+    // ==================== 撤权即失效旧 token ====================
+
+    @Test
+    void setEnabled_shouldIncrementPasswordVersion() {
+        userService.register(new RegisterRequest("alice", "Password123", null, null));
+        UserEntity entity = userRepository.findByUsername("alice").orElseThrow();
+        int before = entity.getPasswordVersion();
+
+        userService.setEnabled(entity.getId(), false);
+
+        UserEntity updated = userRepository.findById(entity.getId()).orElseThrow();
+        assertThat(updated.getPasswordVersion()).isEqualTo(before + 1);
+    }
+
+    @Test
+    void setRole_shouldIncrementPasswordVersion() {
+        userService.register(new RegisterRequest("alice", "Password123", null, null));
+        userService.register(new RegisterRequest("bob", "Password123", null, null));
+        Long bobId = userRepository.findByUsername("bob").orElseThrow().getId();
+        userService.approveUser(bobId);
+        userService.setRole(bobId, "admin");
+        UserEntity alice = userRepository.findByUsername("alice").orElseThrow();
+        int before = alice.getPasswordVersion();
+
+        userService.setRole(alice.getId(), "user");
+
+        UserEntity updated = userRepository.findById(alice.getId()).orElseThrow();
+        assertThat(updated.getPasswordVersion()).isEqualTo(before + 1);
+    }
+
+    @Test
+    void approveUser_shouldIncrementPasswordVersion() {
+        userService.register(new RegisterRequest("admin", "Password123", null, null));
+        AuthResponse pending = userService.register(new RegisterRequest("bob", "Password123", null, null));
+        int before = userRepository.findById(pending.user().id()).orElseThrow().getPasswordVersion();
+
+        userService.approveUser(pending.user().id());
+
+        assertThat(userRepository.findById(pending.user().id()).orElseThrow().getPasswordVersion())
+                .isEqualTo(before + 1);
+    }
+
+    @Test
+    void rejectUser_shouldIncrementPasswordVersion() {
+        userService.register(new RegisterRequest("admin", "Password123", null, null));
+        AuthResponse pending = userService.register(new RegisterRequest("bob", "Password123", null, null));
+        int before = userRepository.findById(pending.user().id()).orElseThrow().getPasswordVersion();
+
+        userService.rejectUser(pending.user().id());
+
+        assertThat(userRepository.findById(pending.user().id()).orElseThrow().getPasswordVersion())
+                .isEqualTo(before + 1);
+    }
+
     // ==================== 查询 ====================
 
     @Test
@@ -343,6 +397,18 @@ class UserServiceTest {
         assertThat(info.username()).isEqualTo("alice");
         assertThat(info.nickname()).isEqualTo("Alice");
         assertThat(info.status()).isEqualTo("approved");
+    }
+
+    @Test
+    void getCurrentUser_shouldReturnCreatedAtAsEpochSeconds() {
+        long before = java.time.Instant.now().getEpochSecond();
+        userService.register(new RegisterRequest("alice", "Password123", "Alice", null));
+        UserEntity entity = userRepository.findByUsername("alice").orElseThrow();
+
+        UserInfo info = userService.getCurrentUser(entity.getId());
+
+        long after = java.time.Instant.now().getEpochSecond();
+        assertThat(info.createdAt()).isBetween(before - 1, after + 1);
     }
 
     @Test

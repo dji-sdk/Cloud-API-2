@@ -32,7 +32,7 @@ class MediaServiceTest {
 
     @Test
     void listFiles_shouldReturnEmptyList_withDefaults() {
-        MediaListResponse resp = service.listFiles(null, "all", null, null, 0, 50);
+        MediaListResponse resp = service.listFiles(null, null, "all", null, null, 0, 50);
         assertThat(resp.files()).isEmpty();
         assertThat(resp.totalCount()).isZero();
         assertThat(resp.hasMore()).isFalse();
@@ -40,26 +40,32 @@ class MediaServiceTest {
 
     @Test
     void listFiles_shouldReturnEmptyList_withPhotoFilter() {
-        MediaListResponse resp = service.listFiles(null, "photo", null, null, 0, 50);
+        MediaListResponse resp = service.listFiles(null, null, "photo", null, null, 0, 50);
         assertThat(resp.files()).isEmpty();
     }
 
     @Test
     void listFiles_shouldReturnEmptyList_withVideoFilter() {
-        MediaListResponse resp = service.listFiles(null, "video", null, null, 0, 50);
+        MediaListResponse resp = service.listFiles(null, null, "video", null, null, 0, 50);
         assertThat(resp.files()).isEmpty();
     }
 
     @Test
     void listFiles_shouldRespectPageSize() {
-        MediaListResponse resp = service.listFiles(null, "all", null, null, 0, 2);
+        MediaListResponse resp = service.listFiles(null, null, "all", null, null, 0, 2);
         assertThat(resp.pageSize()).isEqualTo(2);
         assertThat(resp.files()).isEmpty();
     }
 
     @Test
     void listFiles_shouldAcceptDeviceSn() {
-        MediaListResponse resp = service.listFiles("DRONE-X", "all", null, null, 0, 50);
+        MediaListResponse resp = service.listFiles("DRONE-X", null, "all", null, null, 0, 50);
+        assertThat(resp.files()).isEmpty();
+    }
+
+    @Test
+    void listFiles_shouldAcceptFlightId() {
+        MediaListResponse resp = service.listFiles(null, "flight-001", "all", null, null, 0, 50);
         assertThat(resp.files()).isEmpty();
     }
 
@@ -79,13 +85,13 @@ class MediaServiceTest {
 
     @Test
     void clampPageSize_shouldUseDefault_whenZero() {
-        MediaListResponse resp = service.listFiles(null, "all", null, null, 0, 0);
+        MediaListResponse resp = service.listFiles(null, null, "all", null, null, 0, 0);
         assertThat(resp.pageSize()).isEqualTo(50);
     }
 
     @Test
     void clampPageSize_shouldCapAtMax() {
-        MediaListResponse resp = service.listFiles(null, "all", null, null, 0, 9999);
+        MediaListResponse resp = service.listFiles(null, null, "all", null, null, 0, 9999);
         assertThat(resp.pageSize()).isEqualTo(500);
     }
 }

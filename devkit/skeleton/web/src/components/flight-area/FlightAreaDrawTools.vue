@@ -18,14 +18,15 @@
 import { ref } from 'vue'
 import type { FlightAreaType } from '@/types/flightArea'
 import { FLIGHT_AREA_COLORS } from '@/types/flightArea'
+import type { DrawShape } from '@/composables/useFlightAreaDraw'
 
 const emit = defineEmits<{
-  draw: [type: FlightAreaType, shape: 'polygon' | 'circle']
+  draw: [type: FlightAreaType, shape: DrawShape]
 }>()
 
 const showMenu = ref(false)
 
-function handleDraw(type: FlightAreaType, shape: 'polygon' | 'circle'): void {
+function handleDraw(type: FlightAreaType, shape: DrawShape): void {
   showMenu.value = false
   emit('draw', type, shape)
 }
@@ -55,9 +56,9 @@ function handleDraw(type: FlightAreaType, shape: 'polygon' | 'circle'): void {
         <span class="dot" :style="{ background: FLIGHT_AREA_COLORS.nfz }" />
         限飞区 - 圆形
       </button>
-      <button class="menu-item" @click="handleDraw('noland', 'polygon')">
+      <button class="menu-item" @click="handleDraw('noland', 'polyline')">
         <span class="dot" :style="{ background: FLIGHT_AREA_COLORS.noland }" />
-        禁降区 - 多边形
+        禁降区 - 折线
       </button>
     </div>
   </div>

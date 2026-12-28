@@ -24,6 +24,8 @@ import com.dji.fh.feature.user.dto.UserInfo;
 import com.dji.fh.feature.user.entity.UserEntity;
 import com.dji.fh.feature.user.repository.UserRepository;
 import com.dji.fh.feature.user.security.JwtTokenProvider;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -188,6 +190,8 @@ public class UserService {
     public void setEnabled(Long userId, boolean enabled) {
         UserEntity entity = findUserOrThrow(userId);
         entity.setEnabled(enabled);
+        // 撤权即失效所有已签发 token（与改密同一机制），防止旧 token 绕过禁用
+        entity.incrementPasswordVersion();
         userRepository.save(entity);
     }
 
@@ -200,6 +204,8 @@ public class UserService {
     public void approveUser(Long userId) {
         UserEntity entity = findUserOrThrow(userId);
         entity.setStatus(STATUS_APPROVED);
+        // 审核状态变更即使旧 token 失效，强制重新登录以获取最新状态
+        entity.incrementPasswordVersion();
         userRepository.save(entity);
     }
 
@@ -212,6 +218,8 @@ public class UserService {
     public void rejectUser(Long userId) {
         UserEntity entity = findUserOrThrow(userId);
         entity.setStatus(STATUS_REJECTED);
+        // 拒审即失效所有已签发 token，防止旧 token 绕过审核状态
+        entity.incrementPasswordVersion();
         userRepository.save(entity);
     }
 
@@ -232,6 +240,8 @@ public class UserService {
             requireNotLastAdmin();
         }
         entity.setRole(role);
+        // 角色变更即失效所有已签发 token（与改密同一机制），降权后旧 token 不得保留管理权限
+        entity.incrementPasswordVersion();
         userRepository.save(entity);
     }
 
@@ -347,6 +357,16 @@ public class UserService {
         return new UserInfo(entity.getId(), entity.getUsername(),
                 entity.getNickname(), entity.getRole(),
                 entity.getEmail(), entity.isEmailVerified(),
-                entity.getStatus(), entity.getCreatedAt());
+                entity.getStatus(), toEpochSeconds(entity.getCreatedAt()));
+    }
+
+    /**
+     * 将按 JVM 时区写入的 LocalDateTime 还原为 Unix 秒，避免无时区字符串被前端按本地时间误读。
+     *
+     * @param time 实体时间，允许 null
+     * @return Unix 秒；入参为 null 时返回 null
+     */
+    private static Long toEpochSeconds(LocalDateTime time) {
+        return time == null ? null : time.atZone(ZoneId.systemDefault()).toEpochSecond();
     }
 }

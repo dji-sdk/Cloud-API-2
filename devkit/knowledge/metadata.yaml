@@ -1,6 +1,6 @@
 version: "1.0.0"
 last_updated: "2026-08-05"
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 description: "DJI Cloud API 2 SDK Knowledge Base — LLM-friendly domain knowledge for Integrator AI agents and developers"
 
 modules:

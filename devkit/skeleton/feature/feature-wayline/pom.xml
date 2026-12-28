@@ -36,7 +36,7 @@
         <dependency>
             <groupId>com.dji.flighthubsdk</groupId>
             <artifactId>flight-hub-sdk</artifactId>
-            <version>3.3.7</version>
+            <version>3.4.0</version>
             <optional>true</optional>
         </dependency>
 
@@ -49,6 +49,16 @@
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Jackson 2 兼容层（Boot 4 默认 Jackson 3；骨架代码仍使用 com.fasterxml.jackson） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-jackson2</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

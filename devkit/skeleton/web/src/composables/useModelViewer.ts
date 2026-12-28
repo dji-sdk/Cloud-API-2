@@ -15,8 +15,10 @@
  */
 
 import { ref } from 'vue'
+import { fetchModelImagery } from '@/api/terra'
 import { applyBaseImagery } from '@/utils/cesiumImagery'
-import type { ModelDetail } from '@/types/terra'
+import { buildTerraMediaUrl } from '@/utils/terraMediaUrl'
+import type { ImageryCoverage, ModelDetail } from '@/types/terra'
 
 /** Cesium 3D 模型查看器 composable */
 export function useModelViewer() {
@@ -25,6 +27,7 @@ export function useModelViewer() {
   const error = ref<string | null>(null)
 
   let currentTileset: Cesium.Cesium3DTileset | null = null
+  let currentImageryLayer: Cesium.ImageryLayer | null = null
   let loadGeneration = 0
 
   function initViewer(container: HTMLElement): void {
@@ -80,7 +83,16 @@ export function useModelViewer() {
     removeTileset()
 
     try {
-      const tileset = await Cesium.Cesium3DTileset.fromUrl(detail.url)
+      // 二维正射影像是 XYZ 瓦片金字塔（{z}/{x}/{y}.png），不是 3D Tiles；
+      // layer.json 是 DSM 地形，用 Cesium3DTileset 加载必然失败
+      if (detail.reconstructionType === 'ortho_2d') {
+        await loadOrthoImagery(detail, gen)
+        return
+      }
+
+      // 后端返回的是不带网关前缀、不带登录态的代理路径；Cesium 的 fetch 不会带 Authorization 头，
+      // 直接使用会落到前端静态站点返回 index.html（HTTP 200），解析失败后只显示「模型加载失败」。
+      const tileset = await Cesium.Cesium3DTileset.fromUrl(buildTerraMediaUrl(detail.url))
 
       if (gen !== loadGeneration) return
 
@@ -123,14 +135,49 @@ export function useModelViewer() {
     }
   }
 
+  /**
+   * 以 XYZ 影像图层加载二维正射影像，并飞到覆盖范围。
+   *
+   * 瓦片经后端代理（带登录态）读取：{@code /api/v1/terra/tiles/{fileId}/{z}/{x}/{y}.png}。
+   * 覆盖范围取自平台瓦片清单，限制 minimumLevel / rectangle，避免对不存在的瓦片发请求。
+   */
+  async function loadOrthoImagery(detail: ModelDetail, gen: number): Promise<void> {
+    const coverage = await fetchModelImagery(detail.fileId)
+    if (gen !== loadGeneration) return
+    if (!viewer.value || viewer.value.isDestroyed()) return
+    if (!coverage) {
+      throw new Error('该二维模型没有可用的瓦片清单')
+    }
+
+    const rectangle = toRectangle(coverage)
+    const provider = new Cesium.UrlTemplateImageryProvider({
+      url: buildTerraMediaUrl(`/api/v1/terra/tiles/${detail.fileId}/{z}/{x}/{y}.png`),
+      minimumLevel: coverage.minZoom,
+      maximumLevel: coverage.maxZoom,
+      rectangle,
+    })
+    currentImageryLayer = viewer.value.imageryLayers.addImageryProvider(provider)
+
+    viewer.value.camera.flyTo({ destination: rectangle, duration: 1.5 })
+  }
+
+  function toRectangle(coverage: ImageryCoverage): Cesium.Rectangle {
+    return Cesium.Rectangle.fromDegrees(coverage.west, coverage.south, coverage.east, coverage.north)
+  }
+
   function clearError(): void {
     error.value = null
   }
 
   function removeTileset(): void {
-    if (currentTileset && viewer.value && !viewer.value.isDestroyed()) {
+    if (!viewer.value || viewer.value.isDestroyed()) return
+    if (currentTileset) {
       viewer.value.scene.primitives.remove(currentTileset)
       currentTileset = null
+    }
+    if (currentImageryLayer) {
+      viewer.value.imageryLayers.remove(currentImageryLayer)
+      currentImageryLayer = null
     }
   }
 

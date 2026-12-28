@@ -1,0 +1,102 @@
+# Build output
+mcp/target/
+**/target/
+build/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# AI/Agent 本地工具配置（含个人绝对路径，不入库）
+.claude/worktrees/
+.serena/
+.specify/.spec-driver-path
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env files (contain credentials)
+.env
+.env.*
+!.env.example
+*.env.local
+
+# Secrets / certs — never commit
+*.key
+*.pem
+*.p12
+*.pfx
+*.keystore
+*.jks
+deploy.env
+mcp/deploy.env
+skeleton/deploy.env
+config/settings.xml.local
+config/settings-ci.xml
+
+# Logs
+*.log
+logs/
+
+# H2 / runtime data dir (created by RepositoryAutoConfiguration default file path)
+data/
+*.mv.db
+*.trace.db
+
+# JNI native libs (too large for git)
+*.so
+*.dylib
+*.dll
+
+# Node modules (for future cli/llms modules)
+node_modules/
+.worktrees/
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Test output
+**/test-results/
+
+# Skill eval runtime artifacts
+skill-eval/.eval-results/
+skill-eval/.tmp/
+skill-eval/results/
+dist/
+
+# Deploy script configuration (contains credentials)
+mcp/deploy.env
+skeleton/deploy.env
+# SSH 主机指纹含目标主机地址（内网 IP），按部署环境本地生成，不入库
+**/deploy_known_hosts
+skills/REVIEW_REPORT.md
+skills/SKILL_TEST_PLAN.md
+
+# Generated knowledge base bundle
+knowledge/llms-full.txt
+
+# Additional sensitive/scan artifacts (LNG-04 加固)
+local.properties
+secrets.*
+credentials.*
+settings.local
+.gradle/
+
+# README/NOTICE 已入库，域名已占位符化）
+__pycache__/
+*.pyc
+
+# CodeMeter .deb 专有二进制（EXT-01: Wibu 再分发条款限制，不随 git 仓库分发）
+# 集成商需从 DJI 安装包或 Wibu 官方单独获取
+**/packages/x86/*.deb
+
+# 个人计划/调研笔记（planning-with-files 工作流产物，不入库）
+# 锚定仓库根目录：子模块中若有同名文件（如 mcp/docs/notes.md）仍可正常入库
+/findings.md
+/notes.md
+/task_plan.md

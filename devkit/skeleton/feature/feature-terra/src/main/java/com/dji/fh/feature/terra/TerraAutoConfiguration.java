@@ -36,7 +36,7 @@ import org.springframework.context.annotation.Bean;
         name = "fh.skeleton.feature.terra.enabled",
         havingValue = "true",
         matchIfMissing = true)
-@EnableConfigurationProperties(TerraProperties.class)
+@EnableConfigurationProperties({TerraProperties.class, TerraGatewayProperties.class})
 public class TerraAutoConfiguration {
 
     /**

@@ -15,9 +15,12 @@
 -->
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ensureFH2Init } from '@/composables/useFH2'
+import { useFH2MapLifecycle } from '@/composables/useFH2MapLifecycle'
+import { installCockpitCompatStubs } from '@/utils/cockpitCompat'
+import { installEmptyJsonBodyFallback } from '@/utils/emptyJsonBodyFallback'
+import { suppressCockpitTeardownNoise } from '@/utils/cockpitTeardownNoise'
 import { useSDKLoader } from '@/composables/useSDKLoader'
 import SDKLoadingMask from '@/components/SDKLoadingMask.vue'
 import DeviceSelector from '@/components/DeviceSelector.vue'
@@ -26,6 +29,14 @@ import type { DeviceWindowInstance } from '@/types/fh2'
 const route = useRoute()
 const router = useRouter()
 const { status, errorMsg, markReady, markError } = useSDKLoader()
+const cockpitLifecycle = useFH2MapLifecycle('cockpit', teardownCockpit)
+const deviceWindowLifecycle = useFH2MapLifecycle('cockpit-device-window', async () => {
+  try {
+    return await window.FH2?.destroyDeviceWindow()
+  } finally {
+    suppressCockpitTeardownNoise()
+  }
+})
 
 /** 响应式路由参数：同路由导航（/cockpit?drone_sn=AAA → BBB）也会触发更新 */
 const gatewaySn = computed(() => String(route.query.gateway_sn ?? ''))
@@ -46,17 +57,27 @@ function handleDeviceSelect(gateway: string, drone: string): void {
 
 function handleBackToSelector(): void {
   clearFallbackTimer()
-  destroyCockpit()
+  void cockpitLifecycle.destroy()
   void router.push({ path: '/cockpit' })
 }
 
-function destroyCockpit(): void {
+/**
+ * 卸载驾驶舱；调用与地图标记对账由共享生命周期队列管理。
+ * 解绑订阅抛错不能连带跳过 SDK 销毁。
+ */
+async function teardownCockpit(): Promise<boolean | void> {
   try {
     window.FH2?.unsubscribe('cockpit:mounted')
     window.FH2?.unsubscribe('cockpit:drone-take-off')
-    window.FH2?.destroyCockpit()
   } catch {
-    // 忽略卸载阶段异常
+    // 忽略解绑异常，销毁流程仍须执行
+  }
+
+  try {
+    return await window.FH2?.destroyCockpit()
+  } finally {
+    // teardown 后挂起的订阅/回调仍会求值，开一个短窗口过滤已知噪音
+    suppressCockpitTeardownNoise()
   }
 }
 
@@ -69,25 +90,32 @@ async function launchCockpit(): Promise<void> {
   errorMsg.value = ''
 
   try {
-    await ensureFH2Init()
+    await cockpitLifecycle.load((isCurrent) => {
+      // 两个兼容补丁均须在驾驶舱加载前安装。
+      installCockpitCompatStubs()
+      installEmptyJsonBodyFallback()
+      window.FH2.loadCockpit('cockpit-app-container', {
+        gateway_sn: gatewaySn.value,
+        drone_sn:   droneSn.value,
+      })
 
-    window.FH2.loadCockpit('cockpit-app-container', {
-      gateway_sn: gatewaySn.value,
-      drone_sn:   droneSn.value,
+      window.FH2.subscribe('cockpit:mounted', () => {
+        if (isCurrent()) {
+          clearFallbackTimer()
+          markReady()
+        }
+      })
+
+      window.FH2.subscribe('cockpit:drone-take-off', (...args: unknown[]) => {
+        if (isCurrent()) {
+          console.error('[Cockpit] drone-take-off', ...args)
+        }
+      })
+
+      fallbackTimer = setTimeout(() => {
+        if (isCurrent() && status.value === 'loading') { markReady() }
+      }, 10000)
     })
-
-    window.FH2.subscribe('cockpit:mounted', () => {
-      clearFallbackTimer()
-      markReady()
-    })
-
-    window.FH2.subscribe('cockpit:drone-take-off', (...args: unknown[]) => {
-      console.error('[Cockpit] drone-take-off', ...args)
-    })
-
-    fallbackTimer = setTimeout(() => {
-      if (status.value === 'loading') { markReady() }
-    }, 10000)
   } catch (e: unknown) {
     clearFallbackTimer()
     markError(e)
@@ -117,38 +145,41 @@ async function handleDeviceWindow(gatewaySn: string, droneSn: string): Promise<v
   dwError.value = ''
 
   try {
-    await ensureFH2Init()
-
-    // 340 组网拓扑下网关 SN 即飞行器 SN，去重避免传出 "SN,SN"
-    const devices = droneSn && droneSn !== gatewaySn ? `${gatewaySn},${droneSn}` : gatewaySn
-    const windows = await window.FH2.loadDeviceWindow('real-time-app-container', {
-      devices,
-      map: true,
+    await deviceWindowLifecycle.load(async (isCurrent) => {
+      // 340 组网拓扑下网关 SN 即飞行器 SN，去重避免传出 "SN,SN"
+      const devices = droneSn && droneSn !== gatewaySn ? `${gatewaySn},${droneSn}` : gatewaySn
+      try {
+        const windows = await window.FH2.loadDeviceWindow('real-time-app-container', {
+          devices,
+          map: true,
+        })
+        if (isCurrent()) {
+          dwInstances.value = windows
+        }
+      } finally {
+        if (isCurrent()) {
+          dwLoading.value = false
+        }
+      }
     })
-
-    dwInstances.value = windows
   } catch (e: unknown) {
     dwError.value = e instanceof Error ? e.message : String(e)
-  } finally {
     dwLoading.value = false
   }
 }
 
-function closeDeviceWindow(): void {
-  try {
-    window.FH2?.destroyDeviceWindow()
-  } catch {
-    // 忽略卸载异常
-  }
+async function closeDeviceWindow(): Promise<void> {
+  // 先复位 UI；销毁完成后的旧回调不能覆盖下一次打开小窗的状态。
   dwInstances.value = []
   showDeviceWindow.value = false
   dwLoading.value = false
   dwError.value = ''
+  await deviceWindowLifecycle.destroy()
 }
 
 function onEscKey(e: KeyboardEvent): void {
   if (e.key === 'Escape' && showDeviceWindow.value) {
-    closeDeviceWindow()
+    void closeDeviceWindow()
   }
 }
 
@@ -162,23 +193,20 @@ onMounted(() => {
 watch([gatewaySn, droneSn], ([newGw, newDrone], [oldGw, oldDrone]) => {
   if (!newGw) {
     clearFallbackTimer()
-    destroyCockpit()
+    void cockpitLifecycle.destroy()
     return
   }
   if (newGw === oldGw && newDrone === oldDrone) {
     return
   }
-  destroyCockpit()
+  void cockpitLifecycle.destroy()
+  void closeDeviceWindow()
   clearFallbackTimer()
   void launchCockpit()
 })
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
   clearFallbackTimer()
-  destroyCockpit()
-  if (showDeviceWindow.value) {
-    closeDeviceWindow()
-  }
   window.removeEventListener('keydown', onEscKey)
 })
 </script>

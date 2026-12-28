@@ -30,6 +30,7 @@ const ALL_STATUSES: FlightTaskStatus[] = [
   'PREPARING',
   'QUEUED',
   'PAUSED',
+  'SUSPENDED',
   'CANCELLED',
   'CREATED',
 ]
@@ -70,6 +71,13 @@ describe('FLIGHT_TASK_STATUS_LABELS', () => {
   it('准备中 与 起飞排队中 语义不同，不共用标签', () => {
     expect(FLIGHT_TASK_STATUS_LABELS.PREPARING).not.toBe(FLIGHT_TASK_STATUS_LABELS.QUEUED)
   })
+
+  // 回归测试（HYAPP-201219）：平台 3（飞行中暂停）与 6（挂起）曾统一显示为「已暂停」，
+  // 但只有挂起任务能恢复，用户无法从列表判断哪些任务可操作。
+  it('已暂停 与 已挂起 是不同的标签', () => {
+    expect(FLIGHT_TASK_STATUS_LABELS.PAUSED).toBe('已暂停')
+    expect(FLIGHT_TASK_STATUS_LABELS.SUSPENDED).toBe('已挂起')
+  })
 })
 
 describe('FLIGHT_TASK_STATUS_COLORS', () => {
@@ -87,5 +95,9 @@ describe('FLIGHT_TASK_STATUS_COLORS', () => {
       FLIGHT_TASK_STATUS_COLORS.QUEUED,
     ]
     expect(new Set(colors).size).toBe(colors.length)
+  })
+
+  it('已暂停 / 已挂起 的配色互不相同', () => {
+    expect(FLIGHT_TASK_STATUS_COLORS.PAUSED).not.toBe(FLIGHT_TASK_STATUS_COLORS.SUSPENDED)
   })
 })

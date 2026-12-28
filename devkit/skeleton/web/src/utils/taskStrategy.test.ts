@@ -28,11 +28,13 @@ describe('resolveTaskStrategy', () => {
     expect(resolveTaskStrategy(1, 30)).toBe('continuous')
   })
 
-  it('maps taskType=2 (重复定时父任务) to 重复定时', () => {
-    expect(resolveTaskStrategy(2, 0)).toBe('repeat')
+  // PaaS 协议：2=条件任务，平台落库为单次定时并按 2 回显（HYAPP-198287）。
+  // 平台列表默认过滤掉重复规则父任务，PaaS 返回的 2 不会是重复定时
+  it('maps PaaS taskType=2 (条件任务) to 单次定时', () => {
+    expect(resolveTaskStrategy(2, 0)).toBe('once')
   })
 
-  it('maps taskType=3 to 单次定时', () => {
+  it('maps taskType=3 (未做 PaaS 回显翻译的单次定时) to 单次定时', () => {
     expect(resolveTaskStrategy(3, 0)).toBe('once')
   })
 

@@ -31,6 +31,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '厂区北侧巡检航线',
     droneType: 'Matrice 350 RTK',
     payloadType: 'Zenmuse L2',
+    droneTypeKey: '0-89-0',
+    payloadTypeKey: '1-84-0',
     waylineType: '航点航线',
     waypointCount: 24,
     estimatedDistance: 3850,
@@ -41,6 +43,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '光伏板定期巡查航线',
     droneType: 'Matrice 30T',
     payloadType: 'Zenmuse H20T',
+    droneTypeKey: '0-67-1',
+    payloadTypeKey: '1-43-0',
     waylineType: '带状航线',
     waypointCount: 56,
     estimatedDistance: 8200,
@@ -51,6 +55,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '仓库周边安防巡逻',
     droneType: 'Matrice 350 RTK',
     payloadType: 'Zenmuse H20N',
+    droneTypeKey: '0-89-0',
+    payloadTypeKey: '1-61-0',
     waylineType: '航点航线',
     waypointCount: 18,
     estimatedDistance: 2400,
@@ -61,6 +67,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '河道水质监测航线',
     droneType: 'Matrice 30T',
     payloadType: 'Zenmuse H20T',
+    droneTypeKey: '0-67-1',
+    payloadTypeKey: '1-43-0',
     waylineType: '航点航线',
     waypointCount: 32,
     estimatedDistance: 5600,
@@ -71,6 +79,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '建筑工地进度航拍',
     droneType: 'Mavic 3E',
     payloadType: 'Mavic 3E Camera',
+    droneTypeKey: '0-77-0',
+    payloadTypeKey: '1-66-0',
     waylineType: '贴近摄影航线',
     waypointCount: 120,
     estimatedDistance: 12300,
@@ -81,6 +91,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '高压线塔通道巡检',
     droneType: 'Matrice 350 RTK',
     payloadType: 'Zenmuse L2',
+    droneTypeKey: '0-89-0',
+    payloadTypeKey: '1-84-0',
     waylineType: '航点航线',
     waypointCount: 42,
     estimatedDistance: 9500,
@@ -91,6 +103,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '农田植保航线-东区',
     droneType: 'Matrice 30T',
     payloadType: 'Zenmuse H20T',
+    droneTypeKey: '0-67-1',
+    payloadTypeKey: '1-43-0',
     waylineType: '带状航线',
     waypointCount: 88,
     estimatedDistance: 15200,
@@ -101,6 +115,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '园区道路巡查（定时）',
     droneType: 'Mavic 3T',
     payloadType: 'Mavic 3T Camera',
+    droneTypeKey: '0-77-1',
+    payloadTypeKey: '1-67-0',
     waylineType: '航点航线',
     waypointCount: 15,
     estimatedDistance: 1800,
@@ -111,6 +127,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '应急响应：山体滑坡勘测',
     droneType: 'Matrice 350 RTK',
     payloadType: 'Zenmuse P1',
+    droneTypeKey: '0-89-0',
+    payloadTypeKey: '1-50-0',
     waylineType: '贴近摄影航线',
     waypointCount: 96,
     estimatedDistance: 10800,
@@ -121,6 +139,8 @@ const MOCK_WAYLINES: WaylineInfo[] = [
     name: '港口船舶停泊监控',
     droneType: 'Matrice 30T',
     payloadType: 'Zenmuse H20T',
+    droneTypeKey: '0-67-1',
+    payloadTypeKey: '1-43-0',
     waylineType: '航点航线',
     waypointCount: 28,
     estimatedDistance: 4100,
@@ -132,10 +152,10 @@ function filterMockWaylines(params: WaylineListParams, page: number, pageSize: n
   let filtered = [...MOCK_WAYLINES]
 
   if (params.droneType) {
-    filtered = filtered.filter(w => w.droneType === params.droneType)
+    filtered = filtered.filter(w => w.droneTypeKey === params.droneType)
   }
   if (params.payloadType) {
-    filtered = filtered.filter(w => w.payloadType === params.payloadType)
+    filtered = filtered.filter(w => w.payloadTypeKey === params.payloadType)
   }
   if (params.keyword) {
     const kw = params.keyword.toLowerCase()
@@ -348,6 +368,8 @@ export async function importWayline(file: File, waylineName: string): Promise<st
       name: waylineName || file.name.replace(/\.kmz$/i, ''),
       droneType: 'Matrice 350 RTK',
       payloadType: 'Zenmuse L2',
+      droneTypeKey: '0-89-0',
+      payloadTypeKey: '1-84-0',
       waylineType: '航点航线',
       waypointCount: 20,
       estimatedDistance: 3000,

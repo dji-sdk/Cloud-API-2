@@ -30,3 +30,11 @@
 
 # 测试产物
 **/coverage/
+
+# 内部 CI / 私有化构建 / 本地工具文件（Web 构建镜像不需要）
+**/.gitlab-ci.yml
+**/Dockerfile.private.*
+**/*.deb
+CLAUDE.md
+AGENTS.md
+packages/

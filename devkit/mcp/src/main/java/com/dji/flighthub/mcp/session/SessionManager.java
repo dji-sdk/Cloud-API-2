@@ -208,7 +208,8 @@ public class SessionManager {
         log.info("Session 已过期，自动重连: {}:{}", serverAddress, port);
         try {
             long sdkSessionId = sdkService.initialize(serverAddress, port, accessToken,
-                    workspaceUuid, wsUrl);
+                    workspaceUuid, wsUrl, properties.getAuth().getHttpAuthKey(),
+                    properties.getAuth().getHttpAuthValue());
             if (sdkSessionId < 0) {
                 log.error("自动重连失败：SDK initialize 返回 {}", sdkSessionId);
                 return null;

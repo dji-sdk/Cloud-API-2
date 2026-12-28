@@ -15,8 +15,8 @@
 -->
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
-import { ensureFH2Init } from '@/composables/useFH2'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { useFH2MapLifecycle } from '@/composables/useFH2MapLifecycle'
 import { useSDKLoader } from '@/composables/useSDKLoader'
 import { fetchDevices } from '@/api/devices'
 import SDKLoadingMask from '@/components/SDKLoadingMask.vue'
@@ -24,6 +24,9 @@ import type { DeviceWindowInstance } from '@/types/fh2'
 import type { DeviceState } from '@/types/api'
 
 const { status, errorMsg, markReady, markError } = useSDKLoader()
+const mapLifecycle = useFH2MapLifecycle('device-window', async () => {
+  return await window.FH2?.destroyDeviceWindow()
+})
 
 const snInput = ref('')
 const deviceWindows = ref<DeviceWindowInstance[]>([])
@@ -59,8 +62,7 @@ async function handleLoadDevices(): Promise<void> {
   const raw = snInput.value.trim()
   if (!raw) return
 
-  if (isLoaded.value) {
-    window.FH2.updateDeviceWindow({ devices: raw })
+  if (status.value === 'loading') {
     return
   }
 
@@ -68,32 +70,35 @@ async function handleLoadDevices(): Promise<void> {
   errorMsg.value = ''
 
   try {
-    await ensureFH2Init()
-
-    const windows = await window.FH2.loadDeviceWindow('real-time-app-container', {
-      devices: raw,
-      map: true,
+    await mapLifecycle.load(async (isCurrent) => {
+      if (isLoaded.value) {
+        window.FH2.updateDeviceWindow({ devices: raw })
+      } else {
+        const windows = await window.FH2.loadDeviceWindow('real-time-app-container', {
+          devices: raw,
+          map: true,
+        })
+        if (!isCurrent()) {
+          return
+        }
+        deviceWindows.value = windows
+        isLoaded.value = true
+      }
+      clearFallbackTimer()
+      markReady()
     })
-
-    deviceWindows.value = windows
-    isLoaded.value = true
-    clearFallbackTimer()
-    markReady()
   } catch (e: unknown) {
     clearFallbackTimer()
     markError(e)
   }
 }
 
-function handleDestroy(): void {
-  try {
-    window.FH2?.destroyDeviceWindow()
-  } catch {
-    // 忽略卸载阶段异常
-  }
+async function handleDestroy(): Promise<void> {
+  // 同步清理 UI，后续加载由共享队列等待销毁；旧销毁完成后不再覆盖新状态。
   deviceWindows.value = []
   isLoaded.value = false
   status.value = 'ready'
+  await mapLifecycle.destroy()
 }
 
 function clearFallbackTimer(): void {
@@ -108,13 +113,8 @@ onMounted(() => {
   status.value = 'ready'
 })
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
   clearFallbackTimer()
-  try {
-    window.FH2?.destroyDeviceWindow()
-  } catch {
-    // 忽略
-  }
 })
 </script>
 
@@ -134,7 +134,7 @@ onUnmounted(() => {
           placeholder="输入设备 SN，多个用逗号分隔"
           @keyup.enter="handleLoadDevices"
         />
-        <button class="btn btn-primary" @click="handleLoadDevices">
+        <button class="btn btn-primary" :disabled="status === 'loading'" @click="handleLoadDevices">
           {{ isLoaded ? '更新设备' : '加载小窗' }}
         </button>
         <button v-if="isLoaded" class="btn btn-secondary" @click="handleDestroy">

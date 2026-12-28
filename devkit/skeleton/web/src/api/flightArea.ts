@@ -14,11 +14,40 @@
  * limitations under the License.
  */
 
-import type { FlightArea, CreateFlightAreaRequest, UpdateFlightAreaRequest, FlightAreaType, FlightAreaStatus } from '@/types/flightArea'
+import type {
+  FlightArea,
+  CreateFlightAreaRequest,
+  UpdateFlightAreaRequest,
+  FlightAreaType,
+  FlightAreaStatus,
+  FlightAreaCapabilities,
+} from '@/types/flightArea'
 import { authFetch } from '@/api/auth'
 import { API_BASE } from './baseUrl'
 
 const BASE = `${API_BASE}/api/v1/flight-areas`
+
+/** 后端错误响应体 */
+interface ErrorBody {
+  error?: string
+}
+
+/**
+ * 读取失败响应中的错误信息：优先使用后端返回的 {error}，响应体缺失或无法解析时使用兜底文案。
+ *
+ * @param res 失败的 fetch 响应
+ * @param fallback 兜底错误文案
+ * @returns 面向用户的错误信息
+ */
+async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    // 断言原因：fetch Response.json() 返回 Promise<unknown>，后端错误体约定为 {error}
+    const body = await res.json() as ErrorBody | null
+    return body?.error || fallback
+  } catch {
+    return fallback
+  }
+}
 
 /** 查询飞行区域列表。 */
 export async function fetchFlightAreas(params?: {
@@ -38,7 +67,7 @@ export async function fetchFlightAreas(params?: {
   const url = query.toString() ? `${BASE}?${query}` : BASE
   const res = await authFetch(url)
   if (!res.ok) {
-    throw new Error(`fetchFlightAreas failed: ${res.status}`)
+    throw new Error(await readErrorMessage(res, `fetchFlightAreas failed: ${res.status}`))
   }
   // 断言原因：fetch Response.json() 返回 Promise<unknown>，此处已知 API 响应结构
   return res.json() as Promise<FlightArea[]>
@@ -52,8 +81,7 @@ export async function createFlightArea(req: CreateFlightAreaRequest): Promise<Fl
     body: JSON.stringify(req),
   })
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: '创建失败' })) as { error: string }
-    throw new Error(body.error || '创建失败')
+    throw new Error(await readErrorMessage(res, '创建失败'))
   }
   // 断言原因：fetch Response.json() 返回 Promise<unknown>，此处已知 API 响应结构
   return res.json() as Promise<FlightArea>
@@ -67,7 +95,7 @@ export async function updateFlightArea(id: string, req: UpdateFlightAreaRequest)
     body: JSON.stringify(req),
   })
   if (!res.ok) {
-    throw new Error(`updateFlightArea failed: ${res.status}`)
+    throw new Error(await readErrorMessage(res, `updateFlightArea failed: ${res.status}`))
   }
   // 断言原因：fetch Response.json() 返回 Promise<unknown>，此处已知 API 响应结构
   return res.json() as Promise<FlightArea>
@@ -79,6 +107,16 @@ export async function deleteFlightArea(id: string): Promise<void> {
     method: 'DELETE',
   })
   if (!res.ok && res.status !== 404) {
-    throw new Error(`deleteFlightArea failed: ${res.status}`)
+    throw new Error(await readErrorMessage(res, `deleteFlightArea failed: ${res.status}`))
   }
+}
+
+/** 查询飞行区域能力（决定启用/禁用开关是否可用）。 */
+export async function fetchFlightAreaCapabilities(): Promise<FlightAreaCapabilities> {
+  const res = await authFetch(`${BASE}/capabilities`)
+  if (!res.ok) {
+    throw new Error(`fetchFlightAreaCapabilities failed: ${res.status}`)
+  }
+  // 断言原因：fetch Response.json() 返回 Promise<unknown>，此处已知 API 响应结构
+  return res.json() as Promise<FlightAreaCapabilities>
 }

@@ -26,6 +26,7 @@ import com.dji.flighthubsdk.core.FlightTaskModule;
 import com.dji.flighthubsdk.core.Workspace;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -75,6 +76,31 @@ public class SdkFlightTaskCommandService implements FlightTaskCommandService {
 
     /** 前端 resumable_status=0（不开启自动续飞）对应的 SDK 取值。 */
     private static final String RESUMABLE_STATUS_MANUAL = "manual";
+
+    /**
+     * 任务状态不在平台挂起 / 解除挂起白名单内时返回的错误文案。
+     *
+     * <p>实际报文存在 {@code task status can not update}（带空格）与
+     * {@code taskstatus can not update}（无空格）两种写法，均需命中。
+     */
+    private static final String PLATFORM_STATUS_CANNOT_UPDATE = "task status can not update";
+
+    /** 同 {@link #PLATFORM_STATUS_CANNOT_UPDATE}，兼容无空格写法。 */
+    private static final String PLATFORM_STATUS_CANNOT_UPDATE_COMPACT = "taskstatus can not update";
+
+    /**
+     * 状态变更被平台拒绝时的用户可读提示。
+     *
+     * <p>平台挂起白名单为待执行 / 准备中，解除挂起白名单为已挂起（HYAPP-201219）。
+     * 列表已按同一规则下发 canSuspend / canResume，正常不会走到这里；
+     * 命中时多为列表状态已过期（任务已起飞或已结束），提示用户按规则理解，避免展示英文原文。
+     */
+    private static final String STATUS_UPDATE_BLOCKED_MESSAGE =
+            "任务当前状态不允许该操作（仅待执行或准备中的任务可挂起，仅已挂起的任务可恢复；"
+                    + "执行中的任务请在驾驶舱中操作）";
+
+    /** 平台未返回错误信息时的兜底文案。 */
+    private static final String UNKNOWN_SERVER_ERROR = "未知错误";
 
     @Override
     public CreateResult createTask(CreateFlightTaskDto dto) {
@@ -167,17 +193,21 @@ public class SdkFlightTaskCommandService implements FlightTaskCommandService {
     }
 
     /**
-     * 暂停任务：下发状态 6（已挂起），协议允许。
+     * 挂起任务：下发状态 6（已挂起），协议允许。
+     *
+     * <p>SPI 方法名沿用 pause 以保持接口兼容，但平台语义是「挂起」：
+     * 仅待执行（0）/ 准备中（9）的任务可挂起，执行中的任务会被拒绝（219015）。
      */
     @Override
     public void pauseTask(String taskUuid) {
-        updateStatus(taskUuid, STATUS_SUSPENDED, "暂停");
+        updateStatus(taskUuid, STATUS_SUSPENDED, "挂起");
     }
 
     /**
      * 恢复任务：下发状态 0（待开始），协议允许。
      *
-     * <p>平台将挂起任务改回"待开始"后会按计划时间重新调度执行。
+     * <p>仅对已挂起（6）的任务有效；平台将其改回"待开始"后按计划时间重新调度执行。
+     * 飞行中暂停（3）不在平台解除挂起白名单内。
      */
     @Override
     public void resumeTask(String taskUuid) {
@@ -202,7 +232,7 @@ public class SdkFlightTaskCommandService implements FlightTaskCommandService {
         ftm.updateFlightTaskStatus(taskUuid, status, error -> {
             if (!error.isSuccess()) {
                 future.completeExceptionally(new SdkBridge.SdkQueryException(
-                        actionLabel + "任务失败: " + error.getServerMessage()));
+                        actionLabel + "任务失败: " + toUserFacingStatusError(error.getServerMessage())));
                 return;
             }
             future.complete(null);
@@ -210,6 +240,31 @@ public class SdkFlightTaskCommandService implements FlightTaskCommandService {
 
         SdkBridge.await(future);
         LOG.info("SDK {}飞行任务成功: taskUuid={}", actionLabel, taskUuid);
+    }
+
+    /**
+     * 把平台返回的状态变更错误转译为用户可读文案。
+     *
+     * <p>任务状态不在平台挂起 / 解除挂起白名单内时，平台返回 {@code task status can not update}
+     * （219015），英文原文直接透传到前端会让用户无从判断原因（HYAPP-201219）。
+     * 未知错误保持原文透传，避免把网络故障等无关问题误报为状态问题。
+     * 原始报文通过 WARN 日志保留，便于现场排查。
+     *
+     * @param serverMessage 平台返回的原始错误信息
+     * @return 面向用户的错误信息
+     */
+    private static String toUserFacingStatusError(String serverMessage) {
+        if (serverMessage == null) {
+            return UNKNOWN_SERVER_ERROR;
+        }
+        String normalized = serverMessage.toLowerCase(Locale.ROOT);
+        boolean statusBlocked = normalized.contains(PLATFORM_STATUS_CANNOT_UPDATE)
+                || normalized.contains(PLATFORM_STATUS_CANNOT_UPDATE_COMPACT);
+        if (!statusBlocked) {
+            return serverMessage;
+        }
+        LOG.warn("平台拒绝任务状态变更，原始错误: {}", serverMessage);
+        return STATUS_UPDATE_BLOCKED_MESSAGE;
     }
 
     /**

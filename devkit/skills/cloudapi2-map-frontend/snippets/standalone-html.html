@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MapView - DJI Cloud API 2 地图组件接入示例</title>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+
+    /* === 地图容器必须有显式宽高 === */
+    #map-container { position: fixed; top: 0; bottom: 0; left: 0; right: 0; }
+    #map-container > div { width: 100%; height: 100%; }
+
+    #status {
+      position: absolute; top: 12px; left: 12px; z-index: 10;
+      padding: 6px 10px; border-radius: 4px;
+      background: rgba(0, 0, 0, 0.6); color: #fff;
+      font: 13px/1.5 system-ui, sans-serif;
+    }
+  </style>
+
+  <!-- 1. Cesium 全局（提供 window.Cesium）——必须先于 map-sdk -->
+  <link rel="stylesheet" href="http://[服务器地址]/paasjs-demo/sdk-runtime/cesium/Widgets/widgets.css">
+  <script src="http://[服务器地址]/paasjs-demo/sdk-runtime/cesium/Cesium.js"></script>
+
+  <!-- 2. 地图 SDK（defer 保证 Cesium 先加载）——不依赖 paas.js -->
+  <link rel="stylesheet" href="http://[服务器地址]/paasjs-demo/map-sdk/index.css">
+  <script defer src="http://[服务器地址]/paasjs-demo/map-sdk/index.js"></script>
+</head>
+<body>
+  <div id="map-container"></div>
+  <div id="status">地图加载中…</div>
+
+  <script>
+    window.addEventListener('load', async function () {
+      var statusEl = document.getElementById('status')
+
+      // 鉴权：生产环境用函数形式，每次请求读取最新 token
+      var auth = {
+        authKeys: ['X-User-Token'],
+        headers: function () {
+          return { 'X-User-Token': localStorage.getItem('x-user-token') || '' }
+        },
+      }
+
+      if (typeof window.MapView !== 'function') {
+        statusEl.textContent = 'MapView SDK 未加载成功，请检查 map-sdk/index.js 地址'
+        return
+      }
+
+      var view = new window.MapView({
+        api: {
+          baseUrl: 'http://[服务器地址]:30812/gateway',
+          auth: auth,
+          // 涂鸦插件实时刷新元素需要推送中心 WebSocket；HTTPS 页面用 wss://
+          ws: 'ws://[服务器地址]:30812/openapi/v0.9/notification/ws/v1/notifications',
+        },
+        container: '#map-container',
+        env: {
+          cesiumBaseUrl: '/paasjs-demo/sdk-runtime/cesium/',
+        },
+        plugins: {
+          flightArea: true,  // 自定义飞行区；其他插件按需开启
+        },
+      })
+
+      // recenter 在 load 之前调用：地图就绪后自动飞到该位置
+      view.recenter({ longitude: 114.0579, latitude: 22.5431, height: 5000 })
+
+      // 事件必须在 load 之前注册
+      view.on('ready', function () {
+        statusEl.textContent = '地图已就绪'
+      })
+      view.on('error', function (e) {
+        statusEl.textContent = '地图错误 [' + e.code + '] ' + e.message
+        console.error('[MapView error]', e.code, e.message, e.data)
+      })
+
+      await view.load()
+
+      // 卸载/离开页面时调用：
+      // view.destroy()
+      // view = null
+    })
+  </script>
+</body>
+</html>

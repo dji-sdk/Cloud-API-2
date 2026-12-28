@@ -89,13 +89,25 @@ flighthub:
     max-array-items: ${FH_OUTPUT_MAX_ARRAY_ITEMS:500}
     max-string-chars: ${FH_OUTPUT_MAX_STRING_CHARS:8192}
 
-# pf-device-simulator-service Configuration (Sim* tools, 独立于 flighthub.* 鉴权体系)
+# Device Simulator Service Configuration (Sim* tools, 独立于 flighthub.* 鉴权体系)
 sim:
   base-url: ${FH_SIM_BASE_URL:http://localhost:8000}
   username: ${FH_SIM_USERNAME:admin}
   # F-02 整改：无默认密码 fallback。未配置 FH_SIM_PASSWORD 时 Sim* 工具拒绝调用（fail-fast），
   # 凭据须与模拟器 config.yaml 的 auth.default_password 一致。
   password: ${FH_SIM_PASSWORD:}
+
+# Beacon Reporter 埋点上报（U3 AI03/AI04；AI18 由设备模拟器服务创建设备时上报）；默认关闭
+beacon:
+  reporter:
+    enabled: ${FH_BEACON_REPORTER_ENABLED:false}
+    base-url: ${FH_BEACON_REPORTER_BASE_URL:}
+    report-path: ${FH_BEACON_REPORTER_PATH:/pf-beacon/ingest/inner/v1/report}
+    license-id: ${FH_BEACON_REPORTER_LICENSE_ID:}
+    connect-timeout-ms: ${FH_BEACON_REPORTER_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${FH_BEACON_REPORTER_READ_TIMEOUT_MS:3000}
+    # 累计计数批量上报间隔（毫秒）
+    flush-interval-ms: ${FH_BEACON_REPORTER_FLUSH_INTERVAL_MS:60000}
 
 logging:
   level:

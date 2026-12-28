@@ -17,11 +17,13 @@
 package com.dji.fh.feature.terra.spi.sdk;
 
 import com.dji.fh.feature.terra.MediaUrlCache;
+import com.dji.fh.feature.terra.TileGatewayClient;
 import com.dji.fh.kernel.spi.util.DateTimeUtils;
 import com.dji.fh.feature.terra.TerraService;
 import com.dji.fh.feature.terra.dto.CreatePanoramaRequest;
 import com.dji.fh.feature.terra.dto.CreateReconstructionRequest;
 import com.dji.fh.feature.terra.dto.FolderDto;
+import com.dji.fh.feature.terra.dto.ImageryCoverageDto;
 import com.dji.fh.feature.terra.dto.ImageDto;
 import com.dji.fh.feature.terra.dto.ModelDetailDto;
 import com.dji.fh.feature.terra.dto.ModelFileDto;
@@ -54,6 +56,7 @@ import com.dji.flighthubsdk.core.Workspace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -77,6 +80,9 @@ public class SdkTerraService implements TerraService {
 
     /** 媒体代理 URL 前缀. */
     private static final String MEDIA_PROXY_PREFIX = "/api/v1/terra/media";
+
+    /** 3D Tiles 瓦片代理 URL 前缀（与 TileProxyController 的路由保持一致）. */
+    private static final String TILE_PROXY_PATH_PREFIX = "/api/v1/terra/tiles/";
 
     private final MediaUrlCache mediaUrlCache;
 
@@ -103,6 +109,19 @@ public class SdkTerraService implements TerraService {
             7, "lidar"
     );
 
+    /**
+     * 模型详情的 {@code sub_file_type} → 前端重建类型（2026-12-08 在 210 环境实测）。
+     *
+     * <p>注意这与 {@link #RECONSTRUCTION_TYPE_FROM_SDK}（重建类型枚举 2/3/…）不是同一套取值：
+     * 11 是二维正射（入口为 DSM 地形 {@code tif_to_terrain/layer.json}，影像在 {@code {z}/{x}/{y}.png}），
+     * 12 是三维 b3dm（入口 {@code tileset.json}）。详情若误按重建类型枚举查表，11 会落到默认值
+     * mesh_3d，前端就会把二维模型当 3D Tiles 加载而失败。
+     */
+    private static final Map<Integer, String> DETAIL_SUB_FILE_TYPE_TO_RECONSTRUCTION = Map.of(
+            11, "ortho_2d",
+            12, "mesh_3d"
+    );
+
     /** 默认质量报告度量单位 */
     private static final String DEFAULT_MEASURE_UNIT = "metric";
 
@@ -123,6 +142,9 @@ public class SdkTerraService implements TerraService {
 
     private final FolderListCache folderListCache;
 
+    /** 向平台网关换取瓦片读取链接的客户端；为 null 或未配置网关时回退为不签名直读. */
+    private final TileGatewayClient tileGatewayClient;
+
     /**
      * 构造 SdkTerraService.
      *
@@ -140,8 +162,22 @@ public class SdkTerraService implements TerraService {
      */
     public SdkTerraService(final MediaUrlCache mediaUrlCache,
                            final FolderListCache folderListCache) {
+        this(mediaUrlCache, folderListCache, null);
+    }
+
+    /**
+     * 构造 SdkTerraService（注入网关客户端，用于瓦片读取签名）.
+     *
+     * @param mediaUrlCache     媒体 URL 缓存
+     * @param folderListCache   文件夹列表缓存
+     * @param tileGatewayClient 网关客户端，可为 null
+     */
+    public SdkTerraService(final MediaUrlCache mediaUrlCache,
+                           final FolderListCache folderListCache,
+                           final TileGatewayClient tileGatewayClient) {
         this.mediaUrlCache = mediaUrlCache;
         this.folderListCache = folderListCache;
+        this.tileGatewayClient = tileGatewayClient;
     }
 
     @Override
@@ -207,6 +243,64 @@ public class SdkTerraService implements TerraService {
         LOG.info("瓦片存储信息：fileId={}, storageBase={}..., prefix={}", fileId,
                 storageBase.substring(0, Math.min(storageBase.length(), 40)), filePrefix);
         return new TileStorageInfo(storageBase, filePrefix);
+    }
+
+    /**
+     * 向平台网关换取瓦片的带签名读取地址；未配置网关时回退为不签名直读.
+     *
+     * <p>私有化环境的 MinIO 桶为私有，不签名直读一律 403；网关按对象路径返回 302 到带签名地址。
+     *
+     * @param fileId  文件 ID
+     * @param subPath 相对于文件前缀的瓦片路径
+     * @return 可直接 GET 的对象地址
+     * @throws IOException          网关换取失败
+     * @throws InterruptedException 换取被中断
+     */
+    @Override
+    public String resolveTileReadUrl(final long fileId, final String subPath)
+            throws IOException, InterruptedException {
+        TileStorageInfo info = getTileStorageInfo(fileId);
+        if (tileGatewayClient == null || !tileGatewayClient.isAvailable()) {
+            return info.storageBaseUrl() + info.filePrefix() + subPath;
+        }
+        return tileGatewayClient.resolveReadUrl(joinObjectKey(info.filePrefix(), subPath));
+    }
+
+    /**
+     * 向平台网关查询二维影像的瓦片覆盖范围；未配置网关时返回 empty.
+     *
+     * @param fileId 文件 ID
+     * @return 覆盖范围
+     */
+    @Override
+    public Optional<ImageryCoverageDto> getImageryCoverage(final long fileId) {
+        if (tileGatewayClient == null || !tileGatewayClient.isAvailable()) {
+            return Optional.empty();
+        }
+        try {
+            return tileGatewayClient.fetchImageryCoverage(fileId);
+        } catch (IOException e) {
+            throw new SdkBridge.SdkQueryException("查询影像瓦片覆盖范围失败: " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SdkBridge.SdkQueryException("查询影像瓦片覆盖范围被中断");
+        }
+    }
+
+    /**
+     * 拼接存储桶内的对象路径，保证前缀与子路径之间恰好一个 {@code /}.
+     *
+     * @param filePrefix 文件前缀，可带或不带结尾 {@code /}
+     * @param subPath    相对子路径，可带开头 {@code /}
+     * @return 对象路径
+     */
+    static String joinObjectKey(final String filePrefix, final String subPath) {
+        String prefix = filePrefix == null ? "" : filePrefix;
+        String sub = stripLeadingSlashes(subPath == null ? "" : subPath);
+        if (prefix.isEmpty()) {
+            return sub;
+        }
+        return prefix.endsWith("/") ? prefix + sub : prefix + "/" + sub;
     }
 
     @Override
@@ -771,11 +865,20 @@ public class SdkTerraService implements TerraService {
     }
 
     /**
+     * 由详情的 sub_file_type 判定前端重建类型；未知取值保持历史行为，回落为 mesh_3d.
+     *
+     * @param subFileType 模型详情的 sub_file_type
+     * @return 前端重建类型字符串
+     */
+    static String resolveDetailReconstructionType(final int subFileType) {
+        return DETAIL_SUB_FILE_TYPE_TO_RECONSTRUCTION.getOrDefault(subFileType, "mesh_3d");
+    }
+
+    /**
      * SDK 模型详情 → DTO 映射。
      */
     private ModelDetailDto mapModelDetail(TerraModelDetailResult d) {
-        String reconstructionType = RECONSTRUCTION_TYPE_FROM_SDK.getOrDefault(
-                d.getSubFileType(), "mesh_3d");
+        String reconstructionType = resolveDetailReconstructionType(d.getSubFileType());
         long createdAtEpoch = d.getCreateAt() > 0 ? d.getCreateAt() / 1000 : 0;
         String thumbProxy = cacheAndProxy("thumb", d.getId(), d.getThumbnailUrl());
         String previewProxy = cacheAndProxy("preview", d.getId(), d.getPreviewUrl());
@@ -803,7 +906,7 @@ public class SdkTerraService implements TerraService {
      * 改为返回后端代理路径 {@code /api/v1/terra/tiles/{fileId}/tileset.json}，
      * 由 {@link TileProxyController} 代理转发。
      */
-    private String buildTileProxyUrl(TerraModelDetailResult d) {
+    static String buildTileProxyUrl(TerraModelDetailResult d) {
         String indexFileKey = d.getIndexFileKey();
         if (indexFileKey == null || indexFileKey.isEmpty()) {
             return d.getUrl();
@@ -814,7 +917,24 @@ public class SdkTerraService implements TerraService {
         if (!filePrefix.isEmpty() && indexFileKey.startsWith(filePrefix)) {
             relativePath = indexFileKey.substring(filePrefix.length());
         }
-        return "/api/v1/terra/tiles/" + d.getId() + "/" + relativePath;
+        return TILE_PROXY_PATH_PREFIX + d.getId() + "/" + stripLeadingSlashes(relativePath);
+    }
+
+    /**
+     * 去掉路径开头的所有 {@code /}。
+     *
+     * <p>{@code indexFileKey} 去掉 {@code filePrefix} 后常以 {@code /} 开头，直接拼接会得到
+     * {@code /tiles/1957//tileset.json}，后端瓦片代理对双斜杠路径返回 400。
+     *
+     * @param path 待处理的相对路径
+     * @return 不以 {@code /} 开头的相对路径
+     */
+    private static String stripLeadingSlashes(String path) {
+        int start = 0;
+        while (start < path.length() && path.charAt(start) == '/') {
+            start++;
+        }
+        return path.substring(start);
     }
 
     /**

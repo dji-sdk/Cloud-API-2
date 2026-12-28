@@ -11,12 +11,12 @@ COPY config/settings.xml /root/.m2/settings.xml
 #   amd64: docker build --build-arg SDK_ARCH=amd64 ...
 #   arm64: docker build --build-arg SDK_ARCH=arm64 ...
 ARG SDK_ARCH
-COPY libs/${SDK_ARCH}/flight-hub-sdk-3.3.7.jar /tmp/flight-hub-sdk-3.3.7.jar
+COPY libs/${SDK_ARCH}/flight-hub-sdk-3.4.0.jar /tmp/flight-hub-sdk-3.4.0.jar
 RUN mvn install:install-file \
-    -Dfile=/tmp/flight-hub-sdk-3.3.7.jar \
+    -Dfile=/tmp/flight-hub-sdk-3.4.0.jar \
     -DgroupId=com.dji.flighthubsdk \
     -DartifactId=flight-hub-sdk \
-    -Dversion=3.3.7 \
+    -Dversion=3.4.0 \
     -Dpackaging=jar \
     -B
 
@@ -44,6 +44,7 @@ RUN case "${SDK_ARCH}" in \
 
 # ============== Stage 2: Runtime ==============
 FROM eclipse-temurin:17-jre-jammy
+ARG TARGETARCH
 
 LABEL maintainer="DJI DevKit Team"
 LABEL description="FH Skeleton — DJI FlightHub PaaS SDK Integrator-extensible skeleton"
@@ -65,6 +66,22 @@ COPY --from=builder /opt/sdk-libs /opt/sdk-libs
 #   附加包的空基础镜像中调用 JniLibraryLoader.loadLibrary()，两架构均返回 loaded=true。
 # 原先从 focal 仓库补装 libssl1.1 的步骤一并删除：该步骤依赖 Ubuntu ports 仓库的瞬时
 # 状态，且正是 arm64 构建 404（libglvnd0 拉取失败）所在的 apt 链路，属于不必要的脆弱点。
+# fov-demo 直播需要支持 WHIP 的新版 ffmpeg（Ubuntu jammy 自带的 4.4 不含 whip muxer）。
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl xz-utils ca-certificates \
+    && case "${TARGETARCH:-amd64}" in \
+         amd64) FFMPEG_ARCH=linux64 ;; \
+         arm64) FFMPEG_ARCH=linuxarm64 ;; \
+         *) echo "不支持的 TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+       esac \
+    && curl -fsSL -o /tmp/ffmpeg.tar.xz \
+         "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-${FFMPEG_ARCH}-gpl.tar.xz" \
+    && mkdir -p /opt/ffmpeg \
+    && tar -xJf /tmp/ffmpeg.tar.xz -C /opt/ffmpeg --strip-components=1 \
+    && ln -sf /opt/ffmpeg/bin/ffmpeg /usr/local/bin/ffmpeg \
+    && ln -sf /opt/ffmpeg/bin/ffprobe /usr/local/bin/ffprobe \
+    && rm -rf /tmp/ffmpeg.tar.xz /var/lib/apt/lists/*
+
 RUN groupadd -r appuser && useradd -r -g appuser -d /app -s /sbin/nologin appuser \
     && chown -R appuser:appuser /app /opt/sdk-libs
 

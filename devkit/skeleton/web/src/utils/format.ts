@@ -26,8 +26,8 @@ export function displayOrPlaceholder(value: number, isMock: boolean, locale = fa
   return locale ? value.toLocaleString() : String(value)
 }
 
-/** 将 Unix 秒时间戳格式化为 YYYY-MM-DD HH:mm 字符串 */
-export function formatDateTime(timestamp: number | null | undefined, includeSeconds = false): string {
+/** 将 Unix 秒时间戳按本地时区格式化为 YYYY-MM-DD HH:mm:ss（includeSeconds=false 时省略秒） */
+export function formatDateTime(timestamp: number | null | undefined, includeSeconds = true): string {
   if (!timestamp || timestamp <= 0) return ''
   try {
     const date = new Date(timestamp * 1000)

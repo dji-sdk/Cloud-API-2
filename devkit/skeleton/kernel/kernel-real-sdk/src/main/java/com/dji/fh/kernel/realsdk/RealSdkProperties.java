@@ -94,7 +94,11 @@ public record RealSdkProperties(
          * 证书的 CA 文件以通过校验；为空则沿用 SDK 默认信任库。对应 SDK
          * {@code FlightHubSdkConfig#setSslCaPath(String)}。
          */
-        String sslCaPath
+        String sslCaPath,
+        /**
+         * DRTC 配置文件路径（直播/DRC 需要）。为空时按环境变量与默认文件名回退。
+         */
+        String drtcConfigPath
 ) {
 
     /** 缺省值：日志级别 */

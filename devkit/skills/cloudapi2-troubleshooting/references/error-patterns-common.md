@@ -30,7 +30,7 @@ docker inspect <container> --format='{{json .Mounts}}' \
 
 **典型场景**：
 - `elevation-update-tool` 报 minio 错，实际是 `es-digital-elevation-data` 发的
-- `skeleton-server` 报下游服务超时，实际是 `pf-notify-service` 连不上 redis
+- `skeleton-server` 报下游服务超时，实际是 `notify-service` 连不上 redis
 
 ## Panic crash loop（Go 服务）
 

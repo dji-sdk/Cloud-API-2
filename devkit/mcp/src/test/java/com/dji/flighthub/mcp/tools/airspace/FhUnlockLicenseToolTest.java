@@ -46,7 +46,7 @@ class FhUnlockLicenseToolTest {
         sessionManager = new SessionManager(properties);
 
         SdkService sdkService = new SdkService();
-        tool = new FhUnlockLicenseTool(sessionManager, sdkService);
+        tool = new FhUnlockLicenseTool(sessionManager, sdkService, "/tmp");
     }
 
     @Test
@@ -183,6 +183,36 @@ class FhUnlockLicenseToolTest {
 
         assertEquals(false, result.get("success"));
         assertTrue(result.get("error_message").toString().contains("file_path"));
+    }
+
+    @Test
+    void executeUpload_shouldReject_whenFilePathOutsideAllowedDir() {
+        sessionManager.createSession("uuid", "ws");
+
+        Map<String, Object> args = new HashMap<>();
+        args.put("action", "upload");
+        args.put("file_path", "/opt/r4secrets/r4-outside-secret.txt");
+        args.put("confirm", true);
+
+        Map<String, Object> result = tool.execute(args);
+
+        assertEquals(false, result.get("success"));
+        assertTrue(result.get("error_message").toString().contains("must be within /tmp"));
+    }
+
+    @Test
+    void executeUpload_shouldReject_whenFilePathEscapesAllowedDir() {
+        sessionManager.createSession("uuid", "ws");
+
+        Map<String, Object> args = new HashMap<>();
+        args.put("action", "upload");
+        args.put("file_path", "/tmp/../etc/passwd");
+        args.put("confirm", true);
+
+        Map<String, Object> result = tool.execute(args);
+
+        assertEquals(false, result.get("success"));
+        assertTrue(result.get("error_message").toString().contains("must be within /tmp"));
     }
 
     @Test

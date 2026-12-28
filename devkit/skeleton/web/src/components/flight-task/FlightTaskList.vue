@@ -53,7 +53,19 @@ const actionLoading = ref<string | null>(null)
  * 6（已挂起），"立即执行"与"取消"无法通过该接口表达，因此 UI 层禁用
  * 这两个按钮并提示用户。
  */
-const UNSUPPORTED_ACTION_TIP = '平台协议仅支持暂停/恢复任务，暂不支持立即执行与取消'
+const UNSUPPORTED_ACTION_TIP = '平台协议仅支持挂起/恢复任务，暂不支持立即执行与取消'
+
+/**
+ * 平台只允许挂起待执行 / 准备中的任务（SuspendableStatuses），执行中的任务调用挂起接口
+ * 必然返回 219015（HYAPP-201219）。飞行中暂停属于飞控链路，列表页不提供，置灰并引导到驾驶舱。
+ */
+const IN_FLIGHT_PAUSE_TIP = '任务已在执行，无法从任务列表暂停；如需暂停或返航，请在驾驶舱中操作'
+
+/** 挂起按钮提示：挂起后的任务不会被调度执行。 */
+const SUSPEND_TIP = '挂起后任务不会执行，可在列表中恢复'
+
+/** 恢复按钮提示：解除挂起后由平台按计划重新调度。 */
+const RESUME_TIP = '恢复后任务将按计划重新调度'
 
 /** 定时类任务（单次定时/重复定时）由平台按预定时间触发，额外提示不支持手动执行。 */
 const SCHEDULED_EXECUTE_TIP = '定时任务将在预定时间自动执行，不支持手动触发'
@@ -76,43 +88,50 @@ function goToReplay(taskUuid: string, waylineUuid: string): void {
   router.push({ path: '/flight-replay', query: { task_id: taskUuid, wayline_uuid: waylineUuid } })
 }
 
-async function handlePause(taskUuid: string): Promise<void> {
+/**
+ * 执行任务命令并在结束后刷新列表。
+ *
+ * <p>无论命令成功与否都重新拉取列表：平台拒绝操作时（HYAPP-201219），
+ * 任务真实状态可能已经推进，继续展示旧状态会误导用户。
+ * 刷新会清空 error，因此失败提示必须在刷新后再写回。
+ *
+ * @param taskUuid      目标任务 UUID
+ * @param action        实际下发的命令
+ * @param fallbackError 非 Error 异常时的兜底提示
+ */
+async function runTaskAction(
+  taskUuid: string,
+  action: () => Promise<void>,
+  fallbackError: string,
+): Promise<void> {
   actionLoading.value = taskUuid
+  let failure: string | null = null
   try {
-    await pauseFlightTask(taskUuid)
-    await fetchTasks()
+    await action()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '暂停任务失败'
+    failure = e instanceof Error ? e.message : fallbackError
   } finally {
     actionLoading.value = null
+    await fetchTasks()
+    if (failure) {
+      error.value = failure
+    }
   }
+}
+
+function handleSuspend(taskUuid: string): Promise<void> {
+  return runTaskAction(taskUuid, () => pauseFlightTask(taskUuid), '挂起任务失败')
 }
 
 async function handleDelete(taskUuid: string): Promise<void> {
   if (!window.confirm('确认删除此任务？')) {
     return
   }
-  actionLoading.value = taskUuid
-  try {
-    await deleteFlightTask(taskUuid)
-    await fetchTasks()
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '删除任务失败'
-  } finally {
-    actionLoading.value = null
-  }
+  await runTaskAction(taskUuid, () => deleteFlightTask(taskUuid), '删除任务失败')
 }
 
-async function handleResume(taskUuid: string): Promise<void> {
-  actionLoading.value = taskUuid
-  try {
-    await resumeFlightTask(taskUuid)
-    await fetchTasks()
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '恢复任务失败'
-  } finally {
-    actionLoading.value = null
-  }
+function handleResume(taskUuid: string): Promise<void> {
+  return runTaskAction(taskUuid, () => resumeFlightTask(taskUuid), '恢复任务失败')
 }
 </script>
 
@@ -225,12 +244,30 @@ async function handleResume(taskUuid: string): Promise<void> {
                 <Trash2 :size="12" />
                 删除
               </button>
-              <!-- EXECUTING: 暂停 / 取消（取消同理禁用并提示） -->
+              <!--
+                挂起：仅后端下发 canSuspend 时展示（平台 SuspendableStatuses = 待执行 / 准备中），
+                即「起飞前拦下」。前端不按状态自行推断，避免与平台状态机漂移（HYAPP-201219）。
+                QUEUED（起飞排队中）不在平台白名单内，不提供操作。
+              -->
+              <button
+                v-if="task.canSuspend"
+                class="action-btn suspend"
+                :disabled="actionLoading === task.taskUuid"
+                :title="SUSPEND_TIP"
+                @click="handleSuspend(task.taskUuid)"
+              >
+                <Pause :size="12" />
+                挂起
+              </button>
+              <!--
+                EXECUTING: 暂停 / 取消均置灰并说明原因。
+                任务状态接口无法暂停飞行中的任务；飞行中暂停属于飞控链路，需在驾驶舱操作。
+              -->
               <template v-if="task.status === 'EXECUTING'">
                 <button
                   class="action-btn pause"
-                  :disabled="actionLoading === task.taskUuid"
-                  @click="handlePause(task.taskUuid)"
+                  disabled
+                  :title="IN_FLIGHT_PAUSE_TIP"
                 >
                   <Pause :size="12" />
                   暂停
@@ -245,21 +282,14 @@ async function handleResume(taskUuid: string): Promise<void> {
                 </button>
               </template>
               <!--
-                PREPARING / QUEUED: 仅展示状态，不提供操作按钮（保守默认，待产品确认）。
-
-                平台侧这两个状态在 SuspendableStatuses 内，挂起会通知设备取消已下发的
-                准备动作，即「起飞前拦下」是平台支持的路径；同理它们也在
-                EditableStatuses 内（可编辑）。DevKit 后端目前把编辑/删除硬锁在
-                CREATED，一次性开放的操作与风险面超出本次改动范围，故此处先只做展示。
-
-                另需注意：等到任务进入 EXECUTING 时无人机已经起飞，那时只能中断飞行，
-                无法再「阻止执行」——若产品要求提供起飞前拦截手段，应加在这里。
+                恢复：仅后端下发 canResume 时展示（已挂起 SUSPENDED）。
+                飞行中暂停（PAUSED）不在平台解除挂起白名单内，不提供恢复入口。
               -->
-              <!-- PAUSED: 恢复 -->
               <button
-                v-if="task.status === 'PAUSED'"
+                v-if="task.canResume"
                 class="action-btn resume"
                 :disabled="actionLoading === task.taskUuid"
+                :title="RESUME_TIP"
                 @click="handleResume(task.taskUuid)"
               >
                 <Play :size="12" />
@@ -530,12 +560,14 @@ async function handleResume(taskUuid: string): Promise<void> {
   color: #ffffff;
 }
 
-.action-btn.pause {
+.action-btn.pause,
+.action-btn.suspend {
   color: var(--app-warning);
   border-color: color-mix(in srgb, var(--app-warning) 40%, transparent);
 }
 
-.action-btn.pause:hover:not(:disabled) {
+.action-btn.pause:hover:not(:disabled),
+.action-btn.suspend:hover:not(:disabled) {
   background: var(--app-warning);
   color: #ffffff;
 }

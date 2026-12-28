@@ -16,10 +16,11 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { LogIn } from 'lucide-vue-next'
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
@@ -33,7 +34,12 @@ async function handleLogin(): Promise<void> {
   loading.value = true
   try {
     await authStore.login({ username: username.value, password: password.value })
-    await router.push('/')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    if (redirect.startsWith('/fov-demo')) {
+      window.location.assign(redirect)
+      return
+    }
+    await router.push(redirect)
   } catch (e) {
     error.value = e instanceof Error ? e.message : '登录失败'
   } finally {

@@ -289,7 +289,7 @@ class SimHmsToolTest {
         Map<String, Object> result = tool.execute(Map.of("action", "list", "sn", "SN001"));
 
         assertFalse((Boolean) result.get("success"));
-        assertTrue(((String) result.get("suggestion")).contains("pf-device-simulator-service"));
+        assertTrue(((String) result.get("suggestion")).contains("device simulator service"));
     }
 
     @Test

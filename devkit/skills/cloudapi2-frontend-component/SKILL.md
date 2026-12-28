@@ -1,7 +1,7 @@
 ---
 name: cloudapi2-frontend-component
-description: DJI Cloud API 2 前端组件（DJI Cloud API 2 / paas.js / FH2）前端组件接入助手。当用户要在 skeleton/web（Vue 3）项目或独立 HTML 页面中接入 7 大前端组件——WaylineEditor（航线创建/编辑/拼接）、WaylineView（航线预览）、UranusDeviceManagerApp（设备管理）、FH2.loadCockpit（驾驶舱）、FlyDataReplay（飞行记录回放）、DJILivePlayer（直播大屏）、FH2.loadDeviceWindow（设备小窗）任一组件，或问 initConfig/auth/销毁/事件订阅/错误码/cockpitConfig/主题定制/跨域(Mixed Content)/Whistle 代理调试时调用。触发词：DJI Cloud API 2、paas.js、FH2、WaylineEditor、WaylineView、FlyDataReplay、UranusDeviceManagerApp、DJILivePlayer、DjiLivePlayer、loadCockpit、loadDevice、loadDeviceWindow、loadFlightPath、initConfig、initLivePlayer、setupDeviceManager、mountDeviceList、concatWayline、cockpitConfig、setCockpitConfig、setCockpitTheme、setCockpitPreset、runtimeDepsBasePath、frontHost/serverHost/wssHost、useFH2、ensureFH2Init、CockpitView、useSDKLoader、航线编辑器、航线预览、航线规划、航线拼接、航点编辑、画航线、wayline editor、wayline view、route planner、航线页面、飞行路径编辑、驾驶舱页面、设备管理页面、飞行回放、直播大屏、设备小窗、多路直播、地图组件、嵌入地图、设备拓扑。
-version: 2.0.1
+description: DJI Cloud API 2 前端组件（DJI Cloud API 2 / paas.js / FH2）前端组件接入助手。当用户要在 skeleton/web（Vue 3）项目或独立 HTML 页面中接入 7 大前端组件——WaylineEditor（航线创建/编辑/拼接）、WaylineView（航线预览）、UranusDeviceManagerApp（设备管理）、FH2.loadCockpit（驾驶舱）、FlyDataReplay（飞行记录回放）、DJILivePlayer（直播大屏）、FH2.loadDeviceWindow（设备小窗）任一组件，或问 initConfig/auth/销毁/事件订阅/错误码/cockpitConfig/主题定制/跨域(Mixed Content)/Whistle 代理调试时调用。触发词：DJI Cloud API 2、paas.js、FH2、WaylineEditor、WaylineView、FlyDataReplay、UranusDeviceManagerApp、DJILivePlayer、DjiLivePlayer、loadCockpit、loadDevice、loadDeviceWindow、loadFlightPath、initConfig、initLivePlayer、setupDeviceManager、mountDeviceList、concatWayline、cockpitConfig、setCockpitConfig、setCockpitTheme、setCockpitPreset、runtimeDepsBasePath、frontHost/serverHost/wssHost、useFH2、ensureFH2Init、CockpitView、useSDKLoader、航线编辑器、航线预览、航线规划、航线拼接、航点编辑、画航线、wayline editor、wayline view、route planner、航线页面、飞行路径编辑、驾驶舱页面、设备管理页面、飞行回放、直播大屏、设备小窗、多路直播、FH2 地图微应用（FH2.loadMap）、航线组件设备拓扑（map.topo）。
+version: 2.0.3
 author: DJI Cloud API 2 Team
 ---
 
@@ -32,12 +32,12 @@ author: DJI Cloud API 2 Team
 - 用户问 `cockpitConfig` / `setCockpitConfig` / 驾驶舱模块显隐
 - 用户问 `setupDeviceManager` / `mountDeviceList` / 设备管理模块化挂载
 - 用户问 `concatWayline` / 航线拼接
-- 用户问 SDK 错误码（4001/4002/5000/5001/6000/6001/6002/6003/7000）
+- 用户问组件错误码（4001/4002/5000/5001/6000/6001/6002/6003/7000）的含义或组件侧静态修复细节。**注意**：`4001`/`4002` 等排障请求按横切层规则先由 `cloudapi2-troubleshooting` 定位（见 `skills/_shared/skill-routing.md` 仲裁规则），只有 `MapView`/`WaylineView` 的 `6003`（地图初始化失败）属于接入例外，可直接由前端 Skill 静态修复
 - 用户问主题定制 / `setTheme` / `setCockpitTheme` / 主题 token
 - 用户问设备拓扑 / `showDeviceTopo` / `map.topo`
 - 用户问跨域 / Mixed Content / Whistle 代理 / 本地调试
 
-**不触发**：通用前端问题（React/Vue/Webpack 之类）、DJI Mobile SDK、其他非 FH2 的 SDK。
+**不触发**：独立地图组件 `MapView` / `map-sdk/index.js` / `plugins.doodle` / `plugins.flightArea`（→ `cloudapi2-map-frontend`）、通用前端问题（React/Vue/Webpack 之类）、DJI Mobile SDK、其他非 FH2 的 SDK。
 
 ## 工作流
 
@@ -91,7 +91,7 @@ Vue 模式下这些通过 `.env` 环境变量配置（`VITE_FH2_ADDRESS` / `VITE
 输出代码时必须附带以下提醒（constraints.yaml 中 `critical` 级别）：
 
 1. **协议一致**：HTTPS 页面必须用 `https://` + `wss://`，HTTP 用 `http://` + `ws://`
-2. **加载顺序**：依赖 paas.js 的组件（驾驶舱 / 设备小窗）必须 `paas.js` 先于 `initConfig`，`initConfig` 先于 `loadXxx`
+2. **加载顺序**：依赖 paas.js 的组件（驾驶舱 / 设备小窗）必须 `paas.js` 先于 `initConfig`，`initConfig` 先于 `loadXxx`；且 `paas.js` 的 script 必须带 `fh2` 属性，若在 `DOMContentLoaded` 之后动态插入，`onload` 后须补发 `DOMContentLoaded`（否则 `window.FH2` 永不出现）
 3. **自包含 SDK 独立**：WaylineEditor / WaylineView / FlyDataReplay / DeviceManager / DJILivePlayer 不需要 `paas.js`，不调 `initConfig`
 4. **容器尺寸**：DOM 容器必须有显式宽高
 5. **销毁时机**：切页面/路由前必须 `destroy()` 旧实例

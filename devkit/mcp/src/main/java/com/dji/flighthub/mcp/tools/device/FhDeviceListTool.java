@@ -363,22 +363,22 @@ public class FhDeviceListTool extends AbstractMcpTool {
      */
     private static List<Map<String, Object>> mockDeviceTree() {
         Map<String, Object> airport = new LinkedHashMap<>();
-        airport.put("sn", "AIRPORT-7CQDKR1020003V");
+        airport.put("sn", "AIRPORT-XXXXXXXXXXXX");
         airport.put("name", "Dock 2");
         airport.put("type", "airport");
         airport.put("online", true);
         airport.put("model", "dock-2");
         airport.put("children", List.of(mockChild(
-                "DRONE-1581F6GKD241T00E40", "Matrice 3D", "drone", "matrice-3d", true)));
+                "DRONE-XXXXXXXXXXXX", "Matrice 3D", "drone", "matrice-3d", true)));
 
         Map<String, Object> baseStation = new LinkedHashMap<>();
-        baseStation.put("sn", "BS-4LFDK100030182");
+        baseStation.put("sn", "BS-XXXXXXXXXXXX");
         baseStation.put("name", "地面站-001");
         baseStation.put("type", "base_station");
         baseStation.put("online", false);
         baseStation.put("model", "base-station-t");
         baseStation.put("children", List.of(mockChild(
-                "DOCK-1581F6Q8D2400700B3", "ea340d", "dock", "ea340d", true)));
+                "DOCK-XXXXXXXXXXXX", "ea340d", "dock", "ea340d", true)));
 
         return List.of(airport, baseStation);
     }

@@ -1,12 +1,12 @@
 ---
 title: "任务能力矩阵与重复调度限制"
 module: api-reference
-tags: [flight-task, task-type, repeat-task, continuous-task, plan-type, known-limitation]
+tags: [flight-task, task-type, repeat-task, continuous-task, plan-type, immediate-task, device-occupancy, known-limitation]
 audience: [agent, developer]
 complexity: intermediate
-summary: "PaaS 通道下任务策略的送达边界：立即/单次定时可用，重复定时、连续执行、蛙跳、手飞、多模态识别在协议层没有承载位；续飞策略仅创建可写"
-last_updated: 2026-11-03
-sdk_version: "3.3.7"
+summary: "PaaS 通道下任务策略的送达边界：立即/单次定时可用，重复定时、连续执行、蛙跳、手飞、多模态识别在协议层没有承载位；续飞策略仅创建可写；立即任务无时间窗，设备互斥须由 ISV 前置"
+last_updated: 2026-11-10
+sdk_version: "3.4.0"
 source: "flight-hub-sdk-3.3.7.jar 反编译核对（bean/generated CreateTaskReq/EditTaskReq 全字段 + 原生库字符串表）；平台侧任务创建判别式复核；devkit SdkFlightTaskCommandService"
 related:
   - api-reference/core-rules.md
@@ -107,6 +107,23 @@ if po.TaskType(params.TaskType) == po.ImmediateTask {
 编辑一张历史重复任务时，详情接口会把策略预填为 `repeat` 使选中态可见。用户不动策略直接点保存，请求仍会带上 `task_type=2`，走完上述链路后重复语义被静默改写——**原有重复规则消失**。
 
 因此编辑态必须在策略字段旁给出明确的后果提示，不能只依赖按钮置灰。
+
+## 立即任务的设备互斥
+
+立即任务（`task_type=1`）创建即下发，**没有 `begin_at` / `end_at` 时间窗**。平台在创建阶段只校验参数合法性与任务名唯一，不校验同设备是否已有任务：连续两次创建同设备立即任务都会返回成功并各自拿到 UUID，两条任务进入执行后可能互相抢占，表现为「都失败」。
+
+这是创建接口的职责边界，不是漏校验：条件任务可以凭时间窗做重叠判定，立即任务创建时刻没有可比的窗口。因此拦截必须由 **ISV 侧前置**：
+
+1. 创建前用 `getFlightTaskList` 按 `sn` 拉取该设备任务；
+2. 命中**进行中**状态即不下发：准备中（`PREPARING`）、起飞排队中（`QUEUED`）、执行中（`EXECUTING`）、已暂停（`PAUSED`）；
+3. 同设备上另一条**待起飞的立即任务**（`CREATED` 且 `task_type=1`）同样视为占用设备——否则连续创建仍会抢跑；
+4. 排期在未来的定时任务（`CREATED` 且 `task_type=3/4/5/6`）不占用当前设备，不应误拦。
+
+> 口径说明：`3/4/5/6` 是平台 / SaaS 侧更细的任务类型取值，用于状态判定；PaaS SDK 的 `CreateTaskReq` 创建入参只使用 `1`（立即）/ `2`（时间窗条件任务），不要把 `3/4/5/6` 当作创建参数。
+
+> 骨架（`skeleton`）的 `FlightTaskConflicts` + `SdkFlightTaskConflictService` 已按上述语义实现前置拦截：立即任务命中占用任务时返回 400，文案提示「同一设备同时只能执行一个航线任务」。
+>
+> 已知局限：这是「先查后写」，两个并发请求仍可能同时通过；要彻底消除需平台侧在落库事务内增加设备占用约束。运行期可配合 TCA（飞行冲突告警）兜底。
 
 ## 排查指引
 

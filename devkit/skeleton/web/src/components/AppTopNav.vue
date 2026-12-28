@@ -31,6 +31,7 @@ import {
   Globe,
   Box,
   MonitorPlay,
+  ScanEye,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
 
@@ -56,6 +57,7 @@ const navItems: NavItem[] = [
   { path: '/live-stream', label: '直播大屏', icon: MonitorPlay, requiresPaas: true },
   { path: '/devices', label: '设备管理', icon: Cpu, requiresPaas: true },
   { path: '/cockpit', label: '驾驶舱', icon: Gamepad2, requiresPaas: true },
+  { path: '/fov-demo', label: 'SEI视锥', icon: ScanEye },
   { path: '/wayline', label: '航线编辑器', icon: Route, requiresPaas: true },
   { path: '/flight-tasks', label: '任务管理', icon: PlayCircle },
   { path: '/media', label: '媒体管理', icon: Camera },
@@ -119,6 +121,7 @@ function disabledNavHint(): string {
           v-else
           :to="item.path"
           class="nav-item"
+          draggable="false"
           :class="{ 'nav-item--active': route.path === item.path }"
         >
           <component :is="item.icon" class="nav-icon" :size="16" :stroke-width="1.75" />
@@ -191,6 +194,12 @@ function disabledNavHint(): string {
   position: relative;
   border: none;
   background: none;
+  /*
+   * 禁止链接被浏览器当成拖拽对象：<a> 默认可拖，点击时鼠标轻微移动就会触发拖拽预览
+   * （小窗显示「链接文字 + 地址」），拖拽一旦开始 click 不再触发，用户需要重复点击才能跳转。
+   */
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .nav-item:hover {

@@ -16,6 +16,10 @@
 
 package com.dji.fh.feature.flightarea.spi.sdk;
 
+import com.dji.flighthubsdk.FlightHubSDK;
+import com.dji.flighthubsdk.core.SafetyServiceModule;
+import com.dji.flighthubsdk.core.Workspace;
+
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -24,7 +28,8 @@ import java.util.concurrent.TimeoutException;
 /**
  * SDK 异步回调 → 同步桥接工具。
  *
- * <p>将 SDK 回调模式转为 {@link CompletableFuture}，统一超时和异常处理。
+ * <p>将 SDK 回调模式转为 {@link CompletableFuture}，统一超时和异常处理，
+ * 以及底座 SDK 模块获取（{@link #requireSafetyModule()}）、时间戳归一化（{@link #normalizeToEpochSeconds(long)}）。
  * 各 feature 模块独立维护，不互相依赖。
  *
  * @author DJI DevKit Team
@@ -32,8 +37,27 @@ import java.util.concurrent.TimeoutException;
 final class SdkBridge {
 
     private static final long DEFAULT_TIMEOUT_SECONDS = 10;
+    /** 时间戳大于该阈值视为毫秒级 */
+    private static final long EPOCH_MILLIS_THRESHOLD = 1_000_000_000_000L;
+    /** 毫秒转秒的除数 */
+    private static final long MILLIS_PER_SECOND = 1000L;
 
     private SdkBridge() {
+    }
+
+    /**
+     * 将时间戳统一归一化为秒级 epoch。
+     *
+     * <p>SDK 可能返回秒或毫秒级时间戳，通过阈值判断：大于 10^12 视为毫秒，除以 1000 转为秒。
+     *
+     * @param timestamp SDK 返回的时间戳（秒或毫秒）
+     * @return 秒级 epoch
+     */
+    static long normalizeToEpochSeconds(long timestamp) {
+        if (timestamp > EPOCH_MILLIS_THRESHOLD) {
+            return timestamp / MILLIS_PER_SECOND;
+        }
+        return timestamp;
     }
 
     /**
@@ -57,6 +81,24 @@ final class SdkBridge {
             Thread.currentThread().interrupt();
             throw new SdkQueryException("SDK 查询被中断");
         }
+    }
+
+    /**
+     * 获取底座安全服务模块（离线地图、自定义飞行区域共用）。
+     *
+     * @return SafetyServiceModule
+     * @throws IllegalStateException SDK 未初始化或模块不可用
+     */
+    static SafetyServiceModule requireSafetyModule() {
+        Workspace ws = FlightHubSDK.getWorkspaceInstance();
+        if (ws == null) {
+            throw new IllegalStateException("Workspace 不可用，SDK 未初始化");
+        }
+        SafetyServiceModule ssm = ws.getSafetyServiceModule();
+        if (ssm == null) {
+            throw new IllegalStateException("SafetyServiceModule 不可用");
+        }
+        return ssm;
     }
 
     /**

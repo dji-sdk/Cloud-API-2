@@ -6,7 +6,7 @@ audience: [agent, developer]
 complexity: beginner
 summary: "SDK 初始化配置、环境要求、Spring Boot 集成模式"
 last_updated: 2026-08-05
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 related:
   - api-reference/core-rules.md
   - architecture/system-overview.md

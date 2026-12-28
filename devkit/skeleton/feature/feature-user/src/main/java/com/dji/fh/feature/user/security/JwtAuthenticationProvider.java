@@ -32,7 +32,8 @@ import java.util.Optional;
  * 非 Bearer 请求返回 {@code Optional.empty()} 交给下游 Provider 处理。
  *
  * <p>安全机制：验证 token 中的 {@code pwd_ver} claim 与 DB 当前密码版本是否一致，
- * 改密后旧 token 立即失效（无需等待过期）。
+ * 改密后旧 token 立即失效（无需等待过期）；同时回读 DB 的启用状态、审核状态与角色，
+ * 撤权（禁用/降权/拒审）后旧 token 不得继续沿用 token claim 中的权限。
  *
  * @author DJI DevKit Team
  */
@@ -41,6 +42,7 @@ public class JwtAuthenticationProvider implements AuthenticationProvider {
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String TOKEN_QUERY_PARAM = "token";
     private static final int PROVIDER_ORDER = 100;
+    private static final String STATUS_APPROVED = "approved";
 
     private final JwtTokenProvider jwtTokenProvider;
     private final UserRepository userRepository;
@@ -66,8 +68,6 @@ public class JwtAuthenticationProvider implements AuthenticationProvider {
 
         try {
             Long userId = jwtTokenProvider.getUserId(token);
-            String username = jwtTokenProvider.getUsername(token);
-            String role = jwtTokenProvider.getRole(token);
             int tokenPwdVer = jwtTokenProvider.getPasswordVersion(token);
 
             Optional<UserEntity> userOpt = userRepository.findById(userId);
@@ -75,7 +75,17 @@ public class JwtAuthenticationProvider implements AuthenticationProvider {
                 throw new AuthenticationException("token 已失效（密码已变更），请重新登录");
             }
 
-            return Optional.of(new JwtSecurityContext(userId, username, role));
+            // 启用状态与审核状态必须回读 DB：撤权（禁用/拒审）后旧 token 不得继续有效
+            UserEntity user = userOpt.get();
+            if (!user.isEnabled()) {
+                throw new AuthenticationException("账号已被禁用，请联系管理员");
+            }
+            if (!STATUS_APPROVED.equals(user.getStatus())) {
+                throw new AuthenticationException("账号尚未通过审核，请联系管理员");
+            }
+
+            // 角色回读 DB，不使用 token claim 中的角色，防止降权后旧 token 仍保留管理权限
+            return Optional.of(new JwtSecurityContext(userId, user.getUsername(), user.getRole()));
         } catch (JwtException | NumberFormatException e) {
             throw new AuthenticationException("JWT token 无效: " + e.getMessage());
         }

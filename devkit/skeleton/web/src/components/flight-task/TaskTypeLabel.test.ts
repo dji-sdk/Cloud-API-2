@@ -40,8 +40,8 @@ describe('TaskTypeLabel', () => {
     expect(wrapper.text()).toBe('立即')
   })
 
-  it('shows 重复定时 for taskType=2', () => {
-    expect(mountLabel(2).text()).toBe('重复定时')
+  it('shows 单次定时 for PaaS taskType=2 (条件任务)', () => {
+    expect(mountLabel(2).text()).toBe('单次定时')
   })
 
   it('shows 重复定时 for the repeat subtask type 4', () => {
@@ -62,7 +62,8 @@ describe('TaskTypeLabel', () => {
 
   it('exposes the resolved strategy via data-strategy', () => {
     expect(mountLabel(3).attributes('data-strategy')).toBe('once')
-    expect(mountLabel(2).attributes('data-strategy')).toBe('repeat')
+    expect(mountLabel(2).attributes('data-strategy')).toBe('once')
+    expect(mountLabel(4).attributes('data-strategy')).toBe('repeat')
     expect(mountLabel(5).attributes('data-strategy')).toBe('continuous')
     expect(mountLabel(1).attributes('data-strategy')).toBe('immediate')
   })

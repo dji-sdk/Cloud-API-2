@@ -106,6 +106,8 @@ Cesium **必须**在 WaylineView SDK 之前**同步**加载，否则地图初始
 }
 ```
 
+> ⚠️ `#wayline-view-container` 的 `pointer-events: none` 不可删除（`pointer-events` 可继承，容器设 `none` 即可整层穿透）。本组件默认 `mount()` 到 `#wayline-view-container` 本身，没有内层节点；如果你自行在容器内再套了一层节点，不要给它补 `pointer-events: auto`，否则全屏覆盖层会吃掉下层 Cesium 地图的鼠标事件。完整说明见 `wayline-editor.md`「必备 CSS」的覆盖层警告。
+
 ## 四、构造函数 `WaylineViewOptions`
 
 ```ts

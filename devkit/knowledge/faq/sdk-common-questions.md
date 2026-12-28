@@ -6,7 +6,7 @@ audience: [agent, developer]
 complexity: intermediate
 summary: "集成商最常见的 10 个 SDK 接入问题"
 last_updated: 2026-09-18
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 source: "skills/cloudapi2-sdk-core/references/文档检索与问答.md"
 related:
   - api-reference/core-rules.md

@@ -30,6 +30,8 @@ import com.dji.flighthubsdk.generated.FlightHubSdkErrorCode;
 import jakarta.annotation.PreDestroy;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -73,6 +75,57 @@ public class RealSdkStarter {
         DRONE_ONLINE, HMS, LOCATION, BATTERY, ATTITUDE, DOCK_LOCATION, DOCK_ONLINE
     }
 
+    /**
+     * 单设备一次注册的 listen 归属。
+     *
+     * <p>SDK 的 {@code listen*} 可能在返回编号之前同步回调（例如在线状态回调同步报告 offline），
+     * 此时离线处理先于编号写入执行。通过 {@code cancelled} 标记让"随后才返回的有效编号"
+     * 不再入表，而是由调用方立即 cancel，避免 native 回调失去跟踪而泄漏 JNI 全局引用。
+     *
+     * <p>仅在内部锁内读写标记与 map，SDK 调用（可能同步回调）一律在锁外执行。
+     */
+    static final class ListenRegistration {
+        private final Map<ListenKind, Integer> ids = new EnumMap<>(ListenKind.class);
+        private boolean cancelled;
+
+        /**
+         * 登记一个有效编号。
+         *
+         * @return true 表示已纳入跟踪；false 表示本次注册已失效，调用方必须立即 cancel 该编号
+         */
+        synchronized boolean track(ListenKind kind, int id) {
+            if (cancelled) {
+                return false;
+            }
+            ids.put(kind, id);
+            return true;
+        }
+
+        /**
+         * 标记失效并取走当前已有编号，由调用方在锁外逐个 cancel。
+         *
+         * @return 当前已跟踪编号的快照
+         */
+        synchronized Map<ListenKind, Integer> invalidate() {
+            cancelled = true;
+            Map<ListenKind, Integer> snapshot = new HashMap<>(ids);
+            ids.clear();
+            return snapshot;
+        }
+
+        synchronized boolean isCancelled() {
+            return cancelled;
+        }
+
+        synchronized boolean isEmpty() {
+            return ids.isEmpty();
+        }
+
+        synchronized Map<ListenKind, Integer> snapshot() {
+            return new HashMap<>(ids);
+        }
+    }
+
     /** 设备清单单项（从 SDK DeviceTopo.Device 提取的 A3b 需要的字段） */
     public record DeviceInfo(String sn, String deviceClass, String modelKey,
                               String deviceName, String nickname, boolean online) {
@@ -90,8 +143,8 @@ public class RealSdkStarter {
     /** workspace 级 listenId（&lt; 0 表示未注册或注册失败） */
     private volatile int workspaceListenId = -1;
 
-    /** 每设备 listenId：sn → kind → id */
-    private final Map<String, Map<ListenKind, Integer>> perDeviceListenIds = new ConcurrentHashMap<>();
+    /** 每设备 listen 注册归属：sn → 该次注册的 kind → id 及失效标记 */
+    private final Map<String, ListenRegistration> perDeviceListenIds = new ConcurrentHashMap<>();
 
     /** 重入防护：正在注册 listen 的 sn 集合（防止 SDK 同步回调 → Spring 事件 → 再次进入注册流程） */
     private final Set<String> currentlyRegistering = ConcurrentHashMap.newKeySet();
@@ -224,18 +277,37 @@ public class RealSdkStarter {
             return;
         }
         String sn = event.deviceSn();
-        Map<ListenKind, Integer> ids = perDeviceListenIds.remove(sn);
-        if (ids == null) {
+        ListenRegistration registration = perDeviceListenIds.remove(sn);
+        if (registration == null) {
             return;
         }
-        for (Map.Entry<ListenKind, Integer> entry : ids.entrySet()) {
-            try {
-                cancelByKind(sn, entry.getKey(), entry.getValue());
-            } catch (Exception ex) {
-                LOG.warn("动态 cancel {} listen 失败（sn={}）：{}", entry.getKey(), sn, ex.getMessage());
-            }
+        // 先标记失效：若注册仍在进行（SDK 同步回调 offline），后续返回的编号会被立即 cancel
+        int cancelledCount = cancelRegistration(sn, registration);
+        LOG.info("动态 cancel per-device listen：sn={}, 已取消={}", sn, cancelledCount);
+    }
+
+    /**
+     * 使一次注册失效并 cancel 其当前已有编号。
+     *
+     * @return 实际发起 cancel 的编号个数
+     */
+    private int cancelRegistration(String sn, ListenRegistration registration) {
+        Map<ListenKind, Integer> tracked = registration.invalidate();
+        for (Map.Entry<ListenKind, Integer> entry : tracked.entrySet()) {
+            safeCancel(sn, entry.getKey(), entry.getValue());
         }
-        LOG.info("动态 cancel per-device listen：sn={}", sn);
+        return tracked.size();
+    }
+
+    /**
+     * cancel 单个编号，异常只记日志，不阻断其他清理。
+     */
+    private void safeCancel(String sn, ListenKind kind, int id) {
+        try {
+            cancelByKind(sn, kind, id);
+        } catch (Exception ex) {
+            LOG.warn("cancel {} listen 失败（sn={}, id={}）：{}", kind, sn, id, ex.getMessage());
+        }
     }
 
     /**
@@ -249,16 +321,8 @@ public class RealSdkStarter {
         retryScheduler.shutdownNow();
 
         // per-device listen
-        for (Map.Entry<String, Map<ListenKind, Integer>> entry : perDeviceListenIds.entrySet()) {
-            String sn = entry.getKey();
-            for (Map.Entry<ListenKind, Integer> kindEntry : entry.getValue().entrySet()) {
-                try {
-                    cancelByKind(sn, kindEntry.getKey(), kindEntry.getValue());
-                } catch (Exception ex) {
-                    LOG.warn("cancel {} listen 失败（sn={}, id={}）：{}",
-                            kindEntry.getKey(), sn, kindEntry.getValue(), ex.getMessage());
-                }
-            }
+        for (Map.Entry<String, ListenRegistration> entry : perDeviceListenIds.entrySet()) {
+            cancelRegistration(entry.getKey(), entry.getValue());
         }
         perDeviceListenIds.clear();
 
@@ -298,17 +362,17 @@ public class RealSdkStarter {
             return;
         }
         try {
-            Map<ListenKind, Integer> ids = new ConcurrentHashMap<>();
+            ListenRegistration registration = new ListenRegistration();
 
             // 先占位再注册，防止 SDK 同步回调触发 onNewDeviceOnline 重入
-            perDeviceListenIds.put(sn, ids);
+            perDeviceListenIds.put(sn, registration);
 
             if (deviceType == DeviceType.DOCK) {
-                registerDockListens(sn, ids);
+                registerDockListens(sn, registration);
             } else {
-                registerDroneListens(sn, ids);
-                if (ids.isEmpty()) {
-                    perDeviceListenIds.remove(sn);
+                registerDroneListens(sn, registration);
+                if (registration.isEmpty()) {
+                    perDeviceListenIds.remove(sn, registration);
                 }
             }
         } catch (Exception ex) {
@@ -324,28 +388,24 @@ public class RealSdkStarter {
      * <p>若订阅返回负值（SDK 通知 WebSocket 尚未就绪，错误码 -4），
      * 则延迟重试直到成功或达到最大重试次数。
      */
-    private void registerDockListens(String sn, Map<ListenKind, Integer> ids) {
-        int locId = attemptDockLocationListen(sn);
-        if (locId >= 0) {
-            ids.put(ListenKind.DOCK_LOCATION, locId);
-        } else {
+    private void registerDockListens(String sn, ListenRegistration registration) {
+        if (!attemptDockLocationListen(sn, registration)) {
             scheduleDockListenRetry(sn, 1);
         }
 
-        int onlineId = trackedListen(sn, ListenKind.DOCK_ONLINE,
+        registerListen(sn, registration, ListenKind.DOCK_ONLINE,
                 () -> sdkInvoker.listenDockOnlineStatus(sn,
                         data -> safeCallback("dock-online-status", sn,
                                 () -> adapter.onDockOnlineStatus(sn, data))));
-        if (onlineId >= 0) {
-            ids.put(ListenKind.DOCK_ONLINE, onlineId);
-        }
     }
 
     /**
      * 尝试注册 dock location listen。
+     *
+     * @return false 表示 SDK 返回负值（需重试）；注册已失效而跳过时返回 true（无需重试）
      */
-    private int attemptDockLocationListen(String sn) {
-        return trackedListen(sn, ListenKind.DOCK_LOCATION,
+    private boolean attemptDockLocationListen(String sn, ListenRegistration registration) {
+        return registerListen(sn, registration, ListenKind.DOCK_LOCATION,
                 () -> sdkInvoker.listenDockLocation(sn, location ->
                         safeCallback("dock-location", sn, () -> {
                             Map<String, Object> attrs = Map.of(
@@ -376,16 +436,13 @@ public class RealSdkStarter {
                 sn, delaySec, attempt);
         retryScheduler.schedule(() -> {
             try {
-                if (!perDeviceListenIds.containsKey(sn)) {
+                ListenRegistration registration = perDeviceListenIds.get(sn);
+                if (registration == null || registration.isCancelled()) {
                     LOG.info("设备 {} 已离线，取消 DOCK_LOCATION listen 重试", sn);
                     return;
                 }
-                int locId = attemptDockLocationListen(sn);
-                if (locId >= 0) {
-                    perDeviceListenIds.computeIfAbsent(sn, k -> new ConcurrentHashMap<>())
-                            .put(ListenKind.DOCK_LOCATION, locId);
-                    LOG.info("设备 {} 的 DOCK_LOCATION listen 第 {} 次重试成功，listenId={}",
-                            sn, attempt, locId);
+                if (attemptDockLocationListen(sn, registration)) {
+                    LOG.info("设备 {} 的 DOCK_LOCATION listen 第 {} 次重试成功", sn, attempt);
                 } else {
                     scheduleDockListenRetry(sn, attempt + 1);
                 }
@@ -399,46 +456,55 @@ public class RealSdkStarter {
     /**
      * 注册 DRONE 级 listen：5 个 Aircraft 回调 + OSD 3 source 接到 aggregator。
      */
-    private void registerDroneListens(String sn, Map<ListenKind, Integer> ids) {
-        int droneOnlineId = trackedListen(sn, ListenKind.DRONE_ONLINE,
+    private void registerDroneListens(String sn, ListenRegistration registration) {
+        registerListen(sn, registration, ListenKind.DRONE_ONLINE,
                 () -> sdkInvoker.listenDroneOnlineStatus(sn,
                         data -> safeCallback("drone-online-status", sn,
                                 () -> adapter.onDroneOnlineStatus(sn, DeviceType.DRONE, data))));
-        if (droneOnlineId >= 0) {
-            ids.put(ListenKind.DRONE_ONLINE, droneOnlineId);
-        }
 
-        int hmsId = trackedListen(sn, ListenKind.HMS,
+        registerListen(sn, registration, ListenKind.HMS,
                 () -> sdkInvoker.listenAircraftHMS(sn,
                         data -> safeCallback("hms", sn,
                                 () -> adapter.onAircraftHMS(sn, data))));
-        if (hmsId >= 0) {
-            ids.put(ListenKind.HMS, hmsId);
-        }
 
-        int locId = trackedListen(sn, ListenKind.LOCATION,
+        registerListen(sn, registration, ListenKind.LOCATION,
                 () -> sdkInvoker.listenAircraftLocation(sn,
                         loc -> safeCallback("location", sn,
                                 () -> osdAggregator.updateLocation(sn, loc))));
-        if (locId >= 0) {
-            ids.put(ListenKind.LOCATION, locId);
-        }
 
-        int battId = trackedListen(sn, ListenKind.BATTERY,
+        registerListen(sn, registration, ListenKind.BATTERY,
                 () -> sdkInvoker.listenAircraftBatteryInfo(sn,
                         batt -> safeCallback("battery", sn,
                                 () -> osdAggregator.updateBattery(sn, batt))));
-        if (battId >= 0) {
-            ids.put(ListenKind.BATTERY, battId);
-        }
 
-        int attId = trackedListen(sn, ListenKind.ATTITUDE,
+        registerListen(sn, registration, ListenKind.ATTITUDE,
                 () -> sdkInvoker.listenAircraftAttitude(sn,
                         att -> safeCallback("attitude", sn,
                                 () -> osdAggregator.updateAttitude(sn, att))));
-        if (attId >= 0) {
-            ids.put(ListenKind.ATTITUDE, attId);
+    }
+
+    /**
+     * 注册单个 listen 并把返回的编号归入本次注册。
+     *
+     * <p>若本次注册已失效（SDK 在订阅返回前同步回调了 offline），不再发起后续订阅；
+     * 若订阅返回有效编号时才发现已失效，则立即 cancel，保证没有无人跟踪的 native 回调。
+     *
+     * @return false 表示 SDK 返回负值（订阅失败）；其余情况（已跟踪 / 已失效而跳过或取消）返回 true
+     */
+    private boolean registerListen(String sn, ListenRegistration registration,
+                                   ListenKind kind, IntSupplier listenCall) {
+        if (registration.isCancelled()) {
+            return true;
         }
+        int id = trackedListen(sn, kind, listenCall);
+        if (id < 0) {
+            return false;
+        }
+        if (!registration.track(kind, id)) {
+            LOG.info("设备 {} 在 {} listen 注册期间已离线，立即 cancel 返回的编号（id={}）", sn, kind, id);
+            safeCancel(sn, kind, id);
+        }
+        return true;
     }
 
     /**
@@ -678,7 +744,44 @@ public class RealSdkStarter {
         config.setNotificationServerAddress(props.notificationServerAddress());
         config.setLogLevel(props.logLevel());
         configureTls(config);
+        configureDrtc(config);
         return config;
+    }
+
+    /**
+     * 解析并设置 DRTC 配置路径。
+     *
+     * <p>优先级：环境变量 {@code FHSDK_DRTC_CONFIG} → 配置项 → 当前目录
+     * {@code drtc_config_node.json}。仅当文件存在时设置。
+     *
+     * @param config 待填充的 SDK 配置
+     */
+    private void configureDrtc(FlightHubSdkConfig config) {
+        String path = firstExistingPath(
+                System.getenv("FHSDK_DRTC_CONFIG"),
+                props.drtcConfigPath(),
+                "drtc_config_node.json");
+        if (path != null) {
+            config.setDrtcConfigPath(path);
+            LOG.info("SDK DRTC 配置路径: {}", path);
+        } else {
+            LOG.warn("未找到 DRTC 配置文件（FHSDK_DRTC_CONFIG / fh.skeleton.sdk.real.drtc-config-path / "
+                    + "./drtc_config_node.json），直播与 DRC 可能失败");
+        }
+    }
+
+    private static String firstExistingPath(String... candidates) {
+        for (String candidate : candidates) {
+            if (candidate == null || candidate.isBlank()) {
+                continue;
+            }
+            java.nio.file.Path path = java.nio.file.Paths.get(candidate.trim())
+                    .toAbsolutePath().normalize();
+            if (java.nio.file.Files.isRegularFile(path)) {
+                return path.toString();
+            }
+        }
+        return null;
     }
 
     /**
@@ -783,10 +886,11 @@ public class RealSdkStarter {
 
     /**
      * 仅测试用：暴露 per-device listenIds map 便于断言注册结果。
-     * 生产代码不应调本方法。返回 ConcurrentHashMap 实例本身（非 unmodifiable view），
-     * 测试可读但请勿写入污染生产状态。
+     * 生产代码不应调本方法。返回的是当前状态的拷贝快照，修改它不会影响生产状态。
      */
     Map<String, Map<ListenKind, Integer>> perDeviceListenIds() {
-        return perDeviceListenIds;
+        Map<String, Map<ListenKind, Integer>> view = new HashMap<>();
+        perDeviceListenIds.forEach((sn, registration) -> view.put(sn, registration.snapshot()));
+        return view;
     }
 }

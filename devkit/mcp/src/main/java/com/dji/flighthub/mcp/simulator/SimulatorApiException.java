@@ -17,7 +17,7 @@
 package com.dji.flighthub.mcp.simulator;
 
 /**
- * 封装 pf-device-simulator-service HTTP API 调用失败信息。
+ * 封装设备模拟器服务 HTTP API 调用失败信息。
  *
  * <p>{@code httpStatus} 为 0 表示连接级失败（不可达/超时），非 0 表示服务端返回的 HTTP 状态码。
  *

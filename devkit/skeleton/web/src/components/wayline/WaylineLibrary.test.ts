@@ -38,6 +38,8 @@ function makeWayline(uuid: string, name = uuid) {
     name,
     droneType: 'Matrice 350 RTK',
     payloadType: 'Zenmuse L2',
+    droneTypeKey: '0-89-0',
+    payloadTypeKey: '1-84-0',
     waylineType: '航点航线',
     waypointCount: 10,
     estimatedDistance: 1000,
@@ -165,5 +167,52 @@ describe('WaylineLibrary 导入/导出/删除', () => {
     const banners = wrapper.findAll('.error-banner')
     const hasDeleteError = banners.some(b => b.text().includes('删除航线失败'))
     expect(hasDeleteError).toBe(true)
+  })
+})
+
+describe('WaylineLibrary 机型/负载筛选', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  function lastFetchParams(): Record<string, unknown> {
+    const calls = mockFetchWaylineList.mock.calls
+    return calls[calls.length - 1][0] as Record<string, unknown>
+  }
+
+  it('下拉显示可读名称，筛选请求回传原始三段码', async () => {
+    const wayline = {
+      ...makeWayline('wl-1'),
+      droneType: 'pm320',
+      droneTypeKey: '0-67-1',
+      payloadType: 'EA340T',
+      payloadTypeKey: '1-122-2',
+    }
+    const wrapper = await mountLibrary([wayline])
+    const [droneSelect, payloadSelect] = wrapper.findAll('select.filter-select')
+
+    expect(payloadSelect.find('option[value="1-122-2"]').text()).toBe('EA340T')
+    expect(droneSelect.find('option[value="0-67-1"]').text()).toBe('pm320')
+
+    await payloadSelect.setValue('1-122-2')
+    await flushPromises()
+    expect(lastFetchParams().payloadType).toBe('1-122-2')
+
+    await droneSelect.setValue('0-67-1')
+    await flushPromises()
+    expect(lastFetchParams().droneType).toBe('0-67-1')
+  })
+
+  it('不同三段码映射到同一名称时，选项附带三段码以区分', async () => {
+    const waylines = [
+      { ...makeWayline('wl-1'), payloadType: 'EA340T', payloadTypeKey: '1-122-0' },
+      { ...makeWayline('wl-2'), payloadType: 'EA340T', payloadTypeKey: '1-122-2' },
+    ]
+    const wrapper = await mountLibrary(waylines)
+    const payloadSelect = wrapper.findAll('select.filter-select')[1]
+
+    expect(payloadSelect.find('option[value="1-122-0"]').text()).toBe('EA340T (1-122-0)')
+    expect(payloadSelect.find('option[value="1-122-2"]').text()).toBe('EA340T (1-122-2)')
   })
 })

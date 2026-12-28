@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 封装 pf-device-simulator-service DeviceService，管理模拟设备的生命周期。
+ * 封装设备模拟器服务 DeviceService，管理模拟设备的生命周期。
  *
  * <p>安全等级：list/get 为 L0；create/update/start/stop/batch_create/sub_online/sub_offline 为 L1
  * （可撤销，不额外确认）；delete/batch_delete 为 L1 且不可逆，需要 {@code confirm=true}。
@@ -51,7 +51,7 @@ public class SimDeviceTool extends AbstractSimTool {
     public Map<String, Object> getToolDefinition() {
         return Map.of(
                 "name", "sim_device",
-                "description", "Manage simulated devices in pf-device-simulator-service: "
+                "description", "Manage simulated devices in the device simulator service: "
                         + "list/get/create/update/delete/start/stop/batch_create/batch_delete/sub_online/sub_offline",
                 "inputSchema", Map.of(
                         "type", "object",

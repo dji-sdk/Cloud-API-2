@@ -24,6 +24,7 @@ import com.dji.flighthub.mcp.elicit.ClientBridge;
 import com.dji.flighthub.mcp.elicit.ClientBridgeHolder;
 import com.dji.flighthub.mcp.elicit.ElicitResult;
 import com.dji.flighthub.mcp.elicit.ElicitationRegistry;
+import com.dji.flighthub.mcp.security.JwtAuthenticator;
 import com.dji.flighthub.mcp.session.SessionContext;
 import com.dji.flighthub.mcp.session.SessionManager;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
@@ -98,6 +100,9 @@ public class SseTransport {
 
     /** params 不是 JSON 对象时的错误文案 */
     private static final String PARAMS_MUST_BE_OBJECT = "params must be an object";
+    /** client 不存在或不属于当前认证用户时的统一错误文案，避免泄露 clientId 是否存在 */
+    private static final String ERROR_CLIENT_NOT_ACCESSIBLE =
+            "Unknown client. Access denied or not connected to /sse.";
 
     /** elicitation 反向请求方法名（MCP 协议约定） */
     private static final String METHOD_ELICITATION_CREATE = "elicitation/create";
@@ -214,7 +219,7 @@ public class SseTransport {
         }
 
         // JWT 模式下从认证结果提取 userId；非 JWT 模式不设置 userId（保持 null）
-        Object userId = exchange.getAttribute("fh.userId");
+        Object userId = exchange.getAttribute(JwtAuthenticator.ATTR_USER_ID);
         if (userId != null) {
             ClientRegistry.ClientEntry entry = clientRegistry.getClient(clientId);
             if (entry != null) {
@@ -267,9 +272,21 @@ public class SseTransport {
     @PostMapping(value = "/message/{clientId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> messageByPath(
             @PathVariable String clientId,
-            @RequestBody Map<String, Object> request
+            @RequestBody Map<String, Object> request,
+            ServerWebExchange exchange
     ) {
-        return doMessage(clientId, request);
+        return doMessage(clientId, request, authenticatedUserId(exchange));
+    }
+
+    /**
+     * 路径参数消息端点（无 exchange 重载，供内部调用与单元测试使用）。
+     *
+     * @param clientId 路径参数中的客户端唯一标识
+     * @param request  JSON-RPC 请求体
+     * @return HTTP 同步响应
+     */
+    public Map<String, Object> messageByPath(String clientId, Map<String, Object> request) {
+        return messageByPath(clientId, request, null);
     }
 
     /**
@@ -293,15 +310,31 @@ public class SseTransport {
             @RequestParam(required = false) String clientId,
             @RequestHeader(value = HEADER_X_CLIENT_ID, required = false) String xClientId,
             @RequestHeader(value = HEADER_MCP_SESSION_ID, required = false) String mcpSessionId,
-            @RequestBody Map<String, Object> request
+            @RequestBody Map<String, Object> request,
+            ServerWebExchange exchange
     ) {
-        String resolvedClientId = resolveClientId(clientId, xClientId, mcpSessionId);
+        String authenticatedUserId = authenticatedUserId(exchange);
+        String resolvedClientId = resolveClientId(clientId, xClientId, mcpSessionId, authenticatedUserId);
         if (resolvedClientId == null) {
-            log.warn("POST /message 无法解析 clientId: 缺少 query param、header 且活跃客户端数 ≠ 1");
+            log.warn("POST /message 无法解析 clientId: 缺少 query param、header 且无唯一可用活跃客户端");
             return Map.of("error", "Missing clientId. Provide via path (/message/{clientId}), "
                     + "query param (?clientId=xxx), or X-Client-Id header.");
         }
-        return doMessage(resolvedClientId, request);
+        return doMessage(resolvedClientId, request, authenticatedUserId);
+    }
+
+    /**
+     * query 参数消息端点（无 exchange 重载，供内部调用与单元测试使用）。
+     *
+     * @param clientId      query 参数中的客户端标识（可选）
+     * @param xClientId     X-Client-Id 请求头（回退方式 1）
+     * @param mcpSessionId  Mcp-Session-Id 请求头（回退方式 2）
+     * @param request       JSON-RPC 请求体
+     * @return HTTP 同步响应
+     */
+    public Map<String, Object> message(String clientId, String xClientId,
+                                       String mcpSessionId, Map<String, Object> request) {
+        return message(clientId, xClientId, mcpSessionId, request, null);
     }
 
     /**
@@ -311,11 +344,26 @@ public class SseTransport {
      * @param request  JSON-RPC 请求体
      * @return HTTP 同步响应
      */
-    private Map<String, Object> doMessage(String clientId, Map<String, Object> request) {
-        Sinks.Many<ServerSentEvent<String>> sink = clientRegistry.getSink(clientId);
-        if (sink == null) {
-            return Map.of("error", "Unknown client. Please connect to /sse first.");
+    private Map<String, Object> doMessage(String clientId, Map<String, Object> request,
+                                          String authenticatedUserId) {
+        ClientRegistry.ClientEntry entry = clientRegistry.getClient(clientId);
+        if (entry == null) {
+            return Map.of("error", ERROR_CLIENT_NOT_ACCESSIBLE);
         }
+
+        // 属主校验：JWT 模式下，POST 消息只能操作已认证用户自己的 SSE 客户端，
+        // 防止持合法 JWT 的调用方通过猜测/推断 clientId 在他人授权上下文执行工具。
+        // 任一方向存在 userId 时必须双方完全一致，避免无认证上下文的重载绕过属主校验。
+        String ownerUserId = entry.getUserId();
+        if (ownerUserId != null || authenticatedUserId != null) {
+            if (ownerUserId == null || authenticatedUserId == null || !ownerUserId.equals(authenticatedUserId)) {
+                log.warn("拒绝 SSE 消息（客户端不存在或非当前用户所有）: clientId={}, authenticatedUserId={}, ownerUserId={}",
+                        clientId, authenticatedUserId, ownerUserId);
+                return Map.of("error", ERROR_CLIENT_NOT_ACCESSIBLE);
+            }
+        }
+
+        Sinks.Many<ServerSentEvent<String>> sink = entry.getSink();
 
         // 刷新客户端活跃时间（用于心跳超时检测）
         clientRegistry.touchClient(clientId);
@@ -360,10 +408,12 @@ public class SseTransport {
      *
      * @param queryParam   来自 URL query 的 clientId
      * @param xClientId    来自 X-Client-Id 请求头的 clientId
-     * @param mcpSessionId 来自 Mcp-Session-Id 请求头的 session ID
+     * @param mcpSessionId       来自 Mcp-Session-Id 请求头的 session ID
+     * @param authenticatedUserId 已认证的 JWT userId（非 JWT 模式为 null）
      * @return 解析到的 clientId，全部失败返回 null
      */
-    private String resolveClientId(String queryParam, String xClientId, String mcpSessionId) {
+    private String resolveClientId(String queryParam, String xClientId,
+                                   String mcpSessionId, String authenticatedUserId) {
         // 优先级 1: query param（标准路径）
         if (queryParam != null && !queryParam.isBlank()) {
             return queryParam;
@@ -386,7 +436,13 @@ public class SseTransport {
         }
 
         // 优先级 4: 单客户端自动推断
+        // JWT 模式下仅在当前用户名下的客户端中推断，防止推断到其他用户的唯一活跃客户端
         List<String> activeIds = clientRegistry.getActiveClientIds();
+        if (authenticatedUserId != null && !authenticatedUserId.isBlank()) {
+            activeIds = activeIds.stream()
+                    .filter(id -> isClientOwnedBy(id, authenticatedUserId))
+                    .toList();
+        }
         if (activeIds.size() == 1) {
             String singleClient = activeIds.get(0);
             log.debug("clientId 通过单客户端自动推断: {}", singleClient);
@@ -394,6 +450,36 @@ public class SseTransport {
         }
 
         return null;
+    }
+
+    /**
+     * 从当前请求的 exchange 中读取认证过滤器写入的 JWT userId。
+     *
+     * @param exchange 当前 HTTP 交换上下文，可为 null
+     * @return 已认证的 userId；非 JWT 模式或无上下文时返回 null
+     */
+    private static String authenticatedUserId(ServerWebExchange exchange) {
+        if (exchange == null) {
+            return null;
+        }
+        Object userId = exchange.getAttribute(JwtAuthenticator.ATTR_USER_ID);
+        if (userId == null) {
+            return null;
+        }
+        String value = userId.toString();
+        return value.isBlank() ? null : value;
+    }
+
+    /**
+     * 判断指定 client 是否归属给定用户。
+     *
+     * @param clientId 客户端标识
+     * @param userId   已认证的 JWT userId
+     * @return true 表示归属一致
+     */
+    private boolean isClientOwnedBy(String clientId, String userId) {
+        ClientRegistry.ClientEntry entry = clientRegistry.getClient(clientId);
+        return entry != null && userId.equals(entry.getUserId());
     }
 
     /**
@@ -605,12 +691,15 @@ public class SseTransport {
                     if (responded.compareAndSet(false, true)) {
                         emitResponse(clientId, buildToolResponse(id, toolResult));
                     }
-                } catch (Exception e) {
-                    log.error("Async tool execution error: name={}, error={}", toolName, e.getMessage(), e);
+                } catch (Throwable t) {
+                    // 工具实现可能抛出 Error（如 SDK 原生库与 JAR 版本不匹配导致的 NoSuchMethodError）。
+                    // 只捕获 Exception 时工具任务会静默结束，客户端只能等到工具超时。
+                    log.error("Async tool execution failed: name={}, type={}, message={}",
+                            toolName, t.getClass().getName(), t.getMessage(), t);
                     if (responded.compareAndSet(false, true)) {
                         Map<String, Object> errorResult = new LinkedHashMap<>();
                         errorResult.put("success", false);
-                        errorResult.put("error_message", "Internal error: " + e.getMessage());
+                        errorResult.put("error_message", "Internal error: " + describeThrowable(t));
                         emitResponse(clientId, buildToolResponse(id, errorResult));
                     }
                 } finally {
@@ -681,6 +770,16 @@ public class SseTransport {
         result.put("content", List.of(Map.of("type", "text", "text", resultText)));
         result.put("isError", isError);
         return createSuccessResponse(id, result);
+    }
+
+    /**
+     * 提取 Throwable 的可读描述；Error 的 message 可能为空，此时退回类型名。
+     */
+    private static String describeThrowable(Throwable t) {
+        String message = t.getMessage();
+        return message == null || message.isBlank()
+                ? t.getClass().getSimpleName()
+                : t.getClass().getSimpleName() + ": " + message;
     }
 
     /**

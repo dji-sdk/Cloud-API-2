@@ -136,6 +136,34 @@ describe('useFH2Config', () => {
     expect(cfg.address).toBe('http://10.0.0.1')
   })
 
+  it('relativePrefix_shouldResolveAgainstPageOrigin_whenAssetHostAndBaseUrlAreRelative', () => {
+    // 同源相对路径：HTTP 8082 与 HTTPS 8083 两个入口共用同一份 config.js，由浏览器按
+    // 当前页面 origin 解析，HTTPS 页面不会再去请求明文地址（mixed content）。
+    setConfig({
+      FH2_ADDRESS: 'http://10.0.0.1',
+      FH2_ASSET_HOST: '/fh2-assets',
+      FH2_BASE_URL: '/fh2-gw',
+    })
+
+    const cfg = useFH2Config()
+
+    expect(cfg.address).toBe(`${window.location.origin}/fh2-assets`)
+    expect(cfg.baseUrl).toBe(`${window.location.origin}/fh2-gw`)
+  })
+
+  it('wss_shouldFollowPageProtocol_whenBaseUrlIsRelative', () => {
+    // 相对前缀推导 wss 时必须跟随页面协议（https 页面用 ws:// 会被静默拦截）
+    setConfig({ FH2_ADDRESS: 'http://10.0.0.1', FH2_BASE_URL: '/fh2-gw' })
+
+    const cfg = useFH2Config()
+    const expectedProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+
+    expect(cfg.wssUrl).toBe(
+      `${expectedProtocol}//${window.location.host}` +
+        '/fh2-gw/openapi/v0.9/notification/ws/v1/notifications',
+    )
+  })
+
   it('wss_shouldUseExplicitOverride_whenWssUrlSet', () => {
     const sameOriginWss =
       'ws://192.0.2.10:30080/fh2-gw/openapi/v0.9/notification/ws/v1/notifications'

@@ -37,12 +37,33 @@ fh:
   skeleton:
     sdk:
       mode: ${FH_SDK_MODE:sdk}
+      real:
+        # DRTC 配置文件路径（直播/DRC 需要）；也支持环境变量 FHSDK_DRTC_CONFIG
+        drtc-config-path: ${FH_SKELETON_SDK_DRTC_CONFIG:}
     async:
       core-size: 4
       max-size: 16
       queue-capacity: 200
       keep-alive-seconds: 60
       rejection: caller-runs
+    feature:
+      fov-demo:
+        enabled: ${FH_FOV_DEMO_ENABLED:true}
+  fov-demo:
+    oryx:
+      whip-url-template: ${FH_FOV_DEMO_ORYX_WHIP_URL_TEMPLATE:http://oryx:2022/rtc/v1/whip/?app=live&stream={streamKey}}
+      whep-url-template: ${FH_FOV_DEMO_ORYX_WHEP_URL_TEMPLATE:/oryx/rtc/v1/whep/?app=live&stream={streamKey}}
+      publish-secret: ${FH_FOV_DEMO_ORYX_PUBLISH_SECRET:}
+    live:
+      input-format: ${FH_FOV_DEMO_LIVE_INPUT_FORMAT:auto}
+      transcode-to-h264: ${FH_FOV_DEMO_LIVE_TRANSCODE_TO_H264:true}
+      ffmpeg-path: ${FH_FOV_DEMO_LIVE_FFMPEG_PATH:ffmpeg}
+    demo:
+      stick-default-interval-ms: ${FH_FOV_DEMO_STICK_INTERVAL_MS:50}
+      drone-payload-index: ${FH_FOV_DEMO_DRONE_PAYLOAD_INDEX:}
+    websocket:
+      # 允许的 WebSocket Origin；生产需加上实际访问地址，如 http://192.0.2.10:*
+      allowed-origin-patterns: ${FH_FOV_DEMO_WEBSOCKET_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}
   user:
     jwt:
       # 安全发布专项修复：移除公知默认 fallback，强制 FH_JWT_SECRET 注入
@@ -60,8 +81,8 @@ fh:
     provider: openai
     max-history-turns: 20
     max-tokens: 8192
-    # L0 只读查询使用的轻量模型；可通过环境变量覆盖
-    light-model: ${FH_CHAT_LIGHT_MODEL:deepseek-v4-flash-private}
+    # L0 只读查询使用的轻量模型；需通过 FH_CHAT_LIGHT_MODEL 指定
+    light-model: ${FH_CHAT_LIGHT_MODEL:}
     system-prompt-path: classpath:chat-system-prompt.txt
     mcp:
       enabled: true
@@ -96,10 +117,15 @@ spring.ai:
   openai:
     chat:
       options:
-        # 明确指定模型，避免使用 Spring AI 默认旧模型；可用 FH_CHAT_MODEL 环境变量覆盖
-        model: ${FH_CHAT_MODEL:deepseek-v4-flash-private}
-        # max-tokens 设置：DeepSeek V4 Flash 不需要 reasoning token 预算，但保持足够输出长度
+        # 明确指定模型，避免使用 Spring AI 默认旧模型；需通过 FH_CHAT_MODEL 指定实际模型网关支持的模型
+        model: ${FH_CHAT_MODEL:your-model-name}
+        # max-tokens 设置：保持足够输出长度
         max-tokens: ${fh.chat.max-tokens:8192}
+  anthropic:
+    chat:
+      options:
+        # 与 OpenAI 共用 FH_CHAT_MODEL；需要单独覆盖时用 SPRING_AI_ANTHROPIC_CHAT_OPTIONS_MODEL
+        model: ${FH_CHAT_MODEL:your-model-name}
 
 logging:
   level:

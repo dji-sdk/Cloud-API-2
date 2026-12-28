@@ -170,7 +170,7 @@ audience: [{audience}]
 complexity: {complexity}
 summary: "{≤60 字的钩子描述，面向 llms.txt 索引，让 LLM 一眼判断是否需要加载此文档}"
 last_updated: {YYYY-MM-DD，当天日期}
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 source: "{原始来源，如 URL、文件路径、'用户提供文本'}"
 related:
   - {相关文件路径，如有}
