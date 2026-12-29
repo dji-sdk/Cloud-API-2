@@ -250,16 +250,15 @@ public class SdkTerraService implements TerraService {
      *
      * <p>私有化环境的 MinIO 桶为私有，不签名直读一律 403；网关按对象路径返回 302 到带签名地址。
      *
-     * @param fileId  文件 ID
+     * @param info    瓦片存储信息
      * @param subPath 相对于文件前缀的瓦片路径
      * @return 可直接 GET 的对象地址
      * @throws IOException          网关换取失败
      * @throws InterruptedException 换取被中断
      */
     @Override
-    public String resolveTileReadUrl(final long fileId, final String subPath)
+    public String resolveTileReadUrl(final TileStorageInfo info, final String subPath)
             throws IOException, InterruptedException {
-        TileStorageInfo info = getTileStorageInfo(fileId);
         if (tileGatewayClient == null || !tileGatewayClient.isAvailable()) {
             return info.storageBaseUrl() + info.filePrefix() + subPath;
         }
@@ -303,12 +302,27 @@ public class SdkTerraService implements TerraService {
         return prefix.endsWith("/") ? prefix + sub : prefix + "/" + sub;
     }
 
+    /**
+     * 将模型文件 ID 转换为 SDK 接口要求的 int，超出 int 范围时拒绝，避免窄化截断。
+     *
+     * @param fileId 模型文件 ID（long）
+     * @return SDK 可接受的 int 文件 ID
+     * @throws SdkBridge.SdkQueryException fileId 超出 int 范围
+     */
+    static int toSdkModelId(final long fileId) {
+        try {
+            return Math.toIntExact(fileId);
+        } catch (ArithmeticException e) {
+            throw new SdkBridge.SdkQueryException("模型 fileId 超出 SDK 支持范围: " + fileId);
+        }
+    }
+
     @Override
     public void deleteModel(long fileId) {
         TerraBuildModule tbm = requireTerraBuildModule();
 
         CompletableFuture<Void> future = new CompletableFuture<>();
-        tbm.deleteModelFile((int) fileId, error -> {
+        tbm.deleteModelFile(toSdkModelId(fileId), error -> {
             if (error.isSuccess()) {
                 future.complete(null);
             } else {
@@ -325,7 +339,7 @@ public class SdkTerraService implements TerraService {
     public void batchDeleteModels(List<Long> fileIds) {
         TerraBuildModule tbm = requireTerraBuildModule();
 
-        List<Integer> ids = fileIds.stream().map(Long::intValue).toList();
+        List<Integer> ids = fileIds.stream().map(SdkTerraService::toSdkModelId).toList();
         CompletableFuture<Void> future = new CompletableFuture<>();
         tbm.batchDeleteModelFiles(ids, error -> {
             if (error.isSuccess()) {
@@ -707,7 +721,7 @@ public class SdkTerraService implements TerraService {
         TerraBuildModule tbm = requireTerraBuildModule();
 
         CompletableFuture<TerraModelDetailResult> future = new CompletableFuture<>();
-        tbm.getModelDetail((int) fileId, (error, result) -> {
+        tbm.getModelDetail(toSdkModelId(fileId), (error, result) -> {
             if (!error.isSuccess()) {
                 future.completeExceptionally(new SdkBridge.SdkQueryException(
                         "getModelDetail 失败: code=" + error.getErrorCode()));

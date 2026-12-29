@@ -16,6 +16,7 @@
 
 package com.dji.fh.feature.terra;
 
+import com.dji.fh.feature.terra.dto.TileStorageInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,6 +36,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -105,6 +108,42 @@ class TileProxyControllerTest {
     void proxyTile_shouldRejectAbsolutePath() throws Exception {
         mockMvc.perform(get("/api/v1/terra/tiles/1001/%2fetc%2fpasswd"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ── 安全发布专项：上游地址主机校验（SSRF 防护） ──
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void proxyTile_shouldRejectUpstreamHostMismatch() throws Exception {
+        TerraService service = mock(TerraService.class);
+        TileStorageInfo storageInfo = new TileStorageInfo(
+                "https://storage.internal/file-storage-privatization/", "model/");
+        when(service.getTileStorageInfo(1001L)).thenReturn(storageInfo);
+        when(service.resolveTileReadUrl(storageInfo, "tileset.json"))
+                .thenReturn("https://evil.example/tileset.json");
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(
+                new TileProxyController(service, mockHttpClient)).build();
+
+        mvc.perform(get("/api/v1/terra/tiles/1001/tileset.json"))
+                .andExpect(status().isBadRequest());
+        verify(mockHttpClient, never()).send(any(HttpRequest.class), any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void proxyTile_shouldRejectNonHttpScheme() throws Exception {
+        TerraService service = mock(TerraService.class);
+        TileStorageInfo storageInfo = new TileStorageInfo(
+                "https://storage.internal/file-storage-privatization/", "model/");
+        when(service.getTileStorageInfo(1001L)).thenReturn(storageInfo);
+        when(service.resolveTileReadUrl(storageInfo, "tileset.json"))
+                .thenReturn("ftp://storage.internal/tileset.json");
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(
+                new TileProxyController(service, mockHttpClient)).build();
+
+        mvc.perform(get("/api/v1/terra/tiles/1001/tileset.json"))
+                .andExpect(status().isBadRequest());
+        verify(mockHttpClient, never()).send(any(HttpRequest.class), any());
     }
 
     @Test

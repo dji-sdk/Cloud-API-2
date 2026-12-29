@@ -92,7 +92,23 @@ public interface TerraService {
      */
     default String resolveTileReadUrl(final long fileId, final String subPath)
             throws java.io.IOException, InterruptedException {
-        TileStorageInfo info = getTileStorageInfo(fileId);
+        return resolveTileReadUrl(getTileStorageInfo(fileId), subPath);
+    }
+
+    /**
+     * 基于已获取的瓦片存储信息解析可读取地址（供瓦片代理端点回源使用）.
+     *
+     * <p>调用方先取 {@link #getTileStorageInfo(long)} 再调用本方法，可在校验上游地址主机时
+     * 复用同一份存储信息，避免重复查询 SDK。默认实现直接拼接对象地址。
+     *
+     * @param info    瓦片存储信息
+     * @param subPath 相对于文件前缀的瓦片路径，如 {@code tileset.json}、{@code BlockR/tileset.json}
+     * @return 可直接 GET 的对象地址
+     * @throws java.io.IOException 向网关换取读取地址失败
+     * @throws InterruptedException 换取过程被中断
+     */
+    default String resolveTileReadUrl(final TileStorageInfo info, final String subPath)
+            throws java.io.IOException, InterruptedException {
         return info.storageBaseUrl() + info.filePrefix() + subPath;
     }
 

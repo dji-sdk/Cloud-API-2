@@ -78,6 +78,17 @@ class SdkTerraServiceTest {
     }
 
     @Test
+    void toSdkModelId_shouldReturnInt_whenWithinRange() {
+        assertThat(SdkTerraService.toSdkModelId(1957L)).isEqualTo(1957);
+    }
+
+    @Test
+    void toSdkModelId_shouldThrow_whenOutOfIntRange() {
+        assertThatThrownBy(() -> SdkTerraService.toSdkModelId(Integer.MAX_VALUE + 1L))
+                .isInstanceOf(SdkBridge.SdkQueryException.class);
+    }
+
+    @Test
     void buildTileProxyUrl_shouldNotProduceDoubleSlash_whenRelativePathStartsWithSlash() {
         TerraModelDetailResult detail = new TerraModelDetailResult();
         detail.setId(1957L);
