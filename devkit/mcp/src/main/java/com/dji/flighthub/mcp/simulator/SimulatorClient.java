@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * pf-device-simulator-service HTTP API 客户端。
+ * 设备模拟器服务 HTTP API 客户端。
  *
  * <p>懒登录 + session cookie 缓存 + 401 自动重登重试一次。兼容模拟器
  * {@code auth.enabled=false} 场景：登录失败时不阻断，后续业务请求无 cookie 直接尝试

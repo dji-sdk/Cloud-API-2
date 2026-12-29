@@ -24,6 +24,11 @@ const store = useFlightAreaStore()
 <template>
   <div class="flight-area-list">
     <div v-if="store.loading" class="list-loading">加载中...</div>
+    <!-- 加载失败时展示后端返回的原因并提供重试，避免误显示为「暂无数据」 -->
+    <div v-else-if="store.loadError" class="list-error" data-testid="list-error">
+      <div class="error-text">加载失败：{{ store.loadError }}</div>
+      <button class="retry-button" data-testid="list-retry" @click="store.loadAreas()">重试</button>
+    </div>
     <div v-else-if="store.areas.length === 0" class="list-empty">
       <div class="empty-text">暂无数据</div>
     </div>
@@ -47,7 +52,8 @@ const store = useFlightAreaStore()
 }
 
 .list-loading,
-.list-empty {
+.list-empty,
+.list-error {
   text-align: center;
   padding: 40px 0;
   color: var(--app-text-secondary, #8b949e);
@@ -55,5 +61,27 @@ const store = useFlightAreaStore()
 
 .empty-text {
   font-size: 14px;
+}
+
+.error-text {
+  font-size: 14px;
+  color: #f85149;
+  padding: 0 12px;
+  word-break: break-all;
+}
+
+.retry-button {
+  margin-top: 12px;
+  padding: 4px 16px;
+  border: 1px solid var(--app-accent, #58a6ff);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--app-accent, #58a6ff);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.retry-button:hover {
+  background: rgba(88, 166, 255, 0.1);
 }
 </style>

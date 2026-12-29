@@ -17,12 +17,12 @@
 
 | 目录 | 状态 | 说明 | 文档 |
 |---|---|---|---|
-| `skills/` | ✅ **可用** | AI Skill 集合（13 个 `cloudapi2-*` Skill 目录，全部安装可用）— 教 AI 正确生成 SDK 集成代码 | [总览](skills/README.md) |
+| `skills/` | ✅ **可用** | AI Skill 集合（14 个 `cloudapi2-*` Skill 目录，全部安装可用）— 教 AI 正确生成 SDK 集成代码 | [总览](skills/README.md) |
 | `mcp/` | ✅ **可用** | MCP Server — 让 AI Agent 运行时操控无人机（71 个 Tool：67 个 `fh_*` + 4 个 `sim_*`） | [快速开始](mcp/README.md) · [工具手册](docs/mcp-tools-guide.md) |
-| `skeleton/` | ✅ **可用** | 集成商接入骨架 — Spring Boot 3.4.1 BFF（Kernel/Feature 可插拔架构）+ Vue 3 前端 | [快速开始](skeleton/README.md) |
-| `fov-demo/` | ✅ **可用** | 集成商培训 Demo — FHSDK Java 自研前后端的直播、OSD、SEI、地图与手动操控全栈参考实现（独立工程，不参与 skeleton 构建） | [快速开始](fov-demo/README.md) · [实战案例](fov-demo/docs/case-study/集成商自研Demo实战案例.md) |
+| `skeleton/` | ✅ **可用** | 集成商接入骨架 — Spring Boot 4.2.1 BFF（Kernel/Feature 可插拔架构）+ Vue 3 前端 | [快速开始](skeleton/README.md) |
+| `skeleton/docs/fov-demo/` | ✅ **可用** | 集成商培训 Demo — 已作为独立模块集成进 skeleton（`feature-fov-demo` 后端 + `fov-demo-web` 前端），入口 `/fov-demo` | [快速开始](skeleton/docs/fov-demo/README.md) · [实战案例](skeleton/docs/fov-demo/case-study/集成商自研Demo实战案例.md) |
 | `knowledge/` | ✅ **可用** | 团队知识库（文档收录 + 索引重建，配套 `cloudapi2-knowledge-ingest` Skill） | [总览](knowledge/README.md) |
-| `libs/` | ✅ **可用** | 私有 SDK JAR（`flight-hub-sdk-3.3.7`，`amd64/` + `arm64/` 两包，按架构装到本地 Maven 仓库） | [说明](libs/README.md) |
+| `libs/` | ✅ **可用** | 私有 SDK JAR（`flight-hub-sdk-3.4.0`，`amd64/` + `arm64/` 两包，按架构装到本地 Maven 仓库） | [说明](libs/README.md) |
 | `config/` | — | 跨项目共享的 Maven `settings.xml` 与 Checkstyle 规则 | — |
 | `scripts/` | — | 发布打包脚本（`make release` 依赖） | — |
 | `docs/` | — | 集成商产品文档（MCP 工具使用手册） | [工具手册](docs/mcp-tools-guide.md) |
@@ -38,7 +38,7 @@
 
 ### 安装
 
-方式 1（推荐）：通过 Claude Code Plugin 一次装齐 13 个可用 Skill。
+方式 1（推荐）：通过 Claude Code Plugin 一次装齐 14 个可用 Skill。
 
 ```bash
 # 1. 注册 marketplace（只需一次）
@@ -117,16 +117,16 @@ cd mcp && mvn package -DskipTests
 
 ## 边界声明
 
-- 本仓库**不包含** DJI Cloud API 2 SDK 的源码——只内置 `flight-hub-sdk:3.3.7` 的预编译 JAR（`libs/amd64`、`libs/arm64`），需手动 install 到本地 Maven 仓库后构建
+- 本仓库**不包含** DJI Cloud API 2 SDK 的源码——只内置 `flight-hub-sdk:3.4.0` 的预编译 JAR（`libs/amd64`、`libs/arm64`），需手动 install 到本地 Maven 仓库后构建
 - 本仓库**不替代** SDK 的任何能力——只降低接入成本
 - Skill 是**认知层工具**——教 AI 正确生成代码，不提供运行时保护
 - MCP Server 是**能力层工具**——提供运行时 SDK 调用，不生成代码
 
 ## 适用版本
 
-- DJI Cloud API 2 Java SDK **3.3.7**（`libs/` 内置，非 Maven Central）
+- DJI Cloud API 2 Java SDK **3.4.0**（`libs/` 内置，非 Maven Central）
 - JDK **17**
-- Spring Boot **3.x**（`mcp/`、`skeleton/` 为 3.4.1；`fov-demo/` 为 3.2.5）
+- Spring Boot **4.2.1**（`mcp/` 与 `skeleton/`，含已集成的 fov-demo 模块）
 - 运行平台：SDK 原生库仅支持 **Linux x86_64 / aarch64**；macOS / Windows 使用 Mock 模式（`FH_MOCK=true`）调试
 - IDE：Claude Code / Cursor / GitHub Copilot / 任何支持 Agent Skills 的工具
 

@@ -32,8 +32,10 @@ export const STRATEGY_LABELS: Record<TaskStrategy, string> = {
 /**
  * 由平台 taskType 与最低电量阈值判定任务创建策略。
  *
- * <p>平台 TaskType 枚举：1=即时, 2=重复定时（父任务）, 3=单次定时,
+ * <p>按 PaaS 协议口径解码（es-task-management `convertTaskToSDKDetail`，HYAPP-198287）：
+ * 2=条件任务（平台落库为单次定时并按 2 回显）, 3=单次定时（兼容未做回显翻译的平台版本）,
  * 4=重复定时子任务, 5=连续执行, 6=连续执行子任务。
+ * 平台列表默认过滤掉重复规则父任务（`task_type <> RepeatedTask`），PaaS 返回的 2 不会是重复定时。
  *
  * <p>注意 {@code taskType=1} 同时被平台用于"立即"与"连续执行"两类任务，
  * 必须结合 {@code minBatteryCapacity > 0} 才能区分——这是判定连续执行的唯一依据，
@@ -53,10 +55,10 @@ export function resolveTaskStrategy(
 ): TaskStrategy {
   switch (taskType) {
     case 2:
-    case 4:
-      return 'repeat'
     case 3:
       return 'once'
+    case 4:
+      return 'repeat'
     case 5:
     case 6:
       return 'continuous'

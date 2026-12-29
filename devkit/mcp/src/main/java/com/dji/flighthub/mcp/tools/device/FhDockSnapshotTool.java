@@ -41,6 +41,14 @@ public class FhDockSnapshotTool extends AbstractMcpTool {
 
     private static final Logger log = LoggerFactory.getLogger(FhDockSnapshotTool.class);
 
+    /** next_steps 引导：舱盖与充断电只在调试模式下操作 */
+    private static final String NEXT_STEP_COVER_CHARGE = "Dock cover and charging are debug-mode only: "
+            + "fh_device_debug(action='open_debug') -> open_cover/open_charge/close_cover/close_charge -> close_debug";
+
+    /** next_steps 引导：机场补光灯属于常规可逆操作 */
+    private static final String NEXT_STEP_SUPPLEMENT_LIGHT =
+            "Use fh_dock_control(action='light_on'|'light_off') for the dock supplement light";
+
     private final SdkService sdkService;
 
     public FhDockSnapshotTool(SessionManager sessionManager, SdkService sdkService) {
@@ -110,7 +118,9 @@ public class FhDockSnapshotTool extends AbstractMcpTool {
             result.put("success", true);
             result.put("data", snapshot);
             result.put("message", String.format("[MOCK] Dock %s: cover=closed, drone=in-dock, location=22.54N,113.95E", dockSn));
-            result.put("next_steps", List.of("Call fh_dock_control(dock_sn, action) to control dock"));
+            result.put("next_steps", List.of(
+                    NEXT_STEP_COVER_CHARGE,
+                    NEXT_STEP_SUPPLEMENT_LIGHT));
             return result;
         }
 
@@ -176,7 +186,8 @@ public class FhDockSnapshotTool extends AbstractMcpTool {
             result.put("data", snapshot);
             result.put("message", String.format("Dock %s snapshot collected.", dockSn));
             result.put("next_steps", List.of(
-                    "Call fh_dock_control(dock_sn, action) to control dock",
+                    NEXT_STEP_COVER_CHARGE,
+                    NEXT_STEP_SUPPLEMENT_LIGHT,
                     "Call fh_device_manage(action='hms_current', device_sn='" + dockSn + "') for health alerts"
             ));
             return result;

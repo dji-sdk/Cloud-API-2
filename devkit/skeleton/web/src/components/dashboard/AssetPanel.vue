@@ -63,7 +63,7 @@ defineProps<{ stats: DashboardStats }>()
   font-size: 16px;
   font-weight: 600;
   color: var(--app-text);
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
 .asset-panel__divider {

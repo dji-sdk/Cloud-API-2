@@ -155,4 +155,25 @@ describe('fetchFiles', () => {
 
     expect(error.value).toBe('fetchMediaList failed: 500')
   })
+
+  it('填写 flightId 时随请求下发（去除首尾空白）', async () => {
+    listMock.mockResolvedValue({ files: [], totalCount: 0, startIndex: 0, pageSize: 50, hasMore: false })
+    const { fetchFiles, filters } = useMediaList()
+    filters.flightId = '  flight-001 '
+
+    await fetchFiles()
+
+    // 赋值 filters.flightId 会先触发一次 watch 的 fetch，故断言最后一次调用而非 calls[0]
+    expect(listMock.mock.lastCall?.[0]?.flightId).toBe('flight-001')
+  })
+
+  it('flightId 为空白时不下发该参数', async () => {
+    listMock.mockResolvedValue({ files: [], totalCount: 0, startIndex: 0, pageSize: 50, hasMore: false })
+    const { fetchFiles, filters } = useMediaList()
+    filters.flightId = '   '
+
+    await fetchFiles()
+
+    expect(listMock.mock.lastCall?.[0]?.flightId).toBeUndefined()
+  })
 })

@@ -1,0 +1,4178 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:96bad91f-c81e-4ecc-8a87-e4da3b7fbbce",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-17T00:00:00Z",
+    "tools": [
+      {
+        "vendor": "DJI",
+        "name": "devkit-audit-remediation",
+        "version": "1.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "flight-hub-sdk",
+      "version": "3.4.0",
+      "licenses": [
+        {
+          "expression": "LicenseRef-DJI-Proprietary AND (Apache-2.0 OR MIT OR BSD-3-Clause OR LGPL-2.1-only OR GPL-2.0-only)"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:jar:amd64:sha256",
+          "value": "fbd73d3d0b33b6043f776b5fe5d5a4be144d1b9d12dd785d53737b28aecdddb5"
+        },
+        {
+          "name": "fh:jar:amd64:filename",
+          "value": "libs/amd64/flight-hub-sdk-3.4.0.jar"
+        },
+        {
+          "name": "fh:jar:arm64:sha256",
+          "value": "e260efab5ebf63a6ecd34fd0b9352672827432d6db4e845cc4a4d40b883ad3c9"
+        },
+        {
+          "name": "fh:jar:arm64:filename",
+          "value": "libs/arm64/flight-hub-sdk-3.4.0.jar"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64, macosx-arm64(local dev build)"
+        },
+        {
+          "name": "fh:generated_at",
+          "value": "2026-12-17"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "fh-core-0",
+      "name": "OpenSSL",
+      "version": "1.1.1f",
+      "purl": "pkg:generic/OpenSSL@1.1.1f",
+      "licenses": [
+        {
+          "license": {
+            "id": "OpenSSL"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.openssl.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "core"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "OpenSSL License + Original SSLeay License (dual)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libcrypto.so.1.1, libssl.so.1.1"
+        },
+        {
+          "name": "fh:note",
+          "value": "Linux x86_64/aarch64 根目录及 ppe/deps 各一份；1.1.x 双许可，含 SSLeay 广告条款"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-core-1",
+      "name": "OpenSSL",
+      "version": "3.x (macOS arm64 本地开发构建)",
+      "purl": "pkg:generic/OpenSSL@3.x",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.openssl.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "core"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Apache License 2.0"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libcrypto.3.dylib, libssl.3.dylib"
+        },
+        {
+          "name": "fh:note",
+          "value": "macOS arm64 Homebrew 构建，非官方 Linux 交付件；官方交付为 Linux 1.1.1f"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "macosx-arm64 (local dev build)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-core-2",
+      "name": "libwebsockets",
+      "version": "2.4.2 (SONAME 12)",
+      "purl": "pkg:generic/libwebsockets@2.4.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL-2.1 with warmcat exceptions"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/warmcat/libwebsockets/tree/v2.4.2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "core"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1 + warmcat static-linking/library exceptions"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libwebsockets.so.12, libwebsockets.12.dylib"
+        },
+        {
+          "name": "fh:note",
+          "value": "v2.4.2 为 LGPL-2.1（含 warmcat 例外），后续上游版本才改为 MIT"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-core-3",
+      "name": "Eclipse Paho MQTT C",
+      "version": "1.3.14",
+      "purl": "pkg:generic/Eclipse-Paho-MQTT-C@1.3.14",
+      "licenses": [
+        {
+          "expression": "EPL-2.0 OR LicenseRef-EDL-1.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/eclipse-paho/paho.mqtt.c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "core"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "EPL 2.0 / EDL 1.0 (dual)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libpaho-mqtt3as.so.1, libpaho-mqtt3as.1.dylib"
+        },
+        {
+          "name": "fh:note",
+          "value": "异步 SSL 变体 libpaho-mqtt3as"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-core-4",
+      "name": "octomap / octomath",
+      "version": "未标注（PPE 交付件）",
+      "purl": "pkg:generic/octomap",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/OctoMap/octomap"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "core"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "liboctomap.so, liboctomath.so"
+        },
+        {
+          "name": "fh:note",
+          "value": "随 PPE 运行时交付；交付件未嵌入精确版本号"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-jni-5",
+      "name": "libwebrtc",
+      "version": "branch-heads/6477",
+      "purl": "pkg:generic/libwebrtc@branch-heads-6477",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://webrtc.googlesource.com/src"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-jni"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "静态编入 libflighthubsdk_jni.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-jni-6",
+      "name": "aws-cpp-sdk-s3",
+      "version": "1.11.642",
+      "purl": "pkg:generic/aws-cpp-sdk-s3@1.11.642",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/aws/aws-sdk-cpp"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-jni"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Apache License 2.0"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "静态编入 libflighthubsdk_jni.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-jni-7",
+      "name": "libcurl",
+      "version": "8.15.0-DEV",
+      "purl": "pkg:generic/libcurl@8.15.0-DEV",
+      "licenses": [
+        {
+          "license": {
+            "id": "curl"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://curl.se/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-jni"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "curl License (MIT/X 衍生)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "静态编入 libflighthubsdk_jni.so；与 ppe/deps 的 Ubuntu libcurl 7.68.0 为不同副本"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-jni-8",
+      "name": "plog",
+      "version": "1.1.11",
+      "purl": "pkg:generic/plog@1.1.11",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/SergiusTheBest/plog"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-jni"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "header-only 日志库，静态编入 libflighthubsdk_jni.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-jni-9",
+      "name": "AIGCJson",
+      "version": "1.0.2",
+      "purl": "pkg:generic/AIGCJson@1.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/Yaronzz/AIGCJson"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-jni"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "静态编入 libflighthubsdk_jni.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-jni-10",
+      "name": "RapidJSON",
+      "version": "1.1.0",
+      "purl": "pkg:generic/RapidJSON@1.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/Tencent/rapidjson"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-jni"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "随 AIGCJson 头文件使用，静态编入 libflighthubsdk_jni.so / WPMZ"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-jni-11",
+      "name": "json11",
+      "version": "未标注",
+      "purl": "pkg:generic/json11?scope=static-jni",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/dropbox/json11"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-jni"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "静态编入 libflighthubsdk_jni.so / WPMZ"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-12",
+      "name": "PoissonRecon",
+      "version": "未标注",
+      "purl": "pkg:generic/poissonrecon",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/mkazhdan/PoissonRecon"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[PPE] 静态编入 libPPAL.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-13",
+      "name": "happly",
+      "version": "v2",
+      "purl": "pkg:generic/happly@v2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/nmwsharp/happly"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[PPE] 静态编入 libPPAL.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-14",
+      "name": "json11",
+      "version": "未标注",
+      "purl": "pkg:generic/json11?scope=static-ppe",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/dropbox/json11"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[共用] 静态编入 libPPAL.so / libwpmz_core.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-15",
+      "name": "djiprotobuf (Protocol Buffers 派生)",
+      "version": "未标注",
+      "purl": "pkg:generic/djiprotobuf",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/protocolbuffers/protobuf"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[共用] DJI 定制命名空间 dji::protobuf；仅 Android dji_wpmz_converter 使用 .pb.cc 运行时"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-16",
+      "name": "Expat",
+      "version": "2.6.2",
+      "purl": "pkg:generic/Expat@2.6.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/libexpat/libexpat"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[WPMZ] 静态编入 libwpmz_core.so / wpmz_convert"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-17",
+      "name": "Google libkml (裁剪版)",
+      "version": "1.3.x",
+      "purl": "pkg:generic/google-libkml@1.3.x",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/libkml/libkml"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[WPMZ] 裁剪版，静态编入 libwpmz_core.so / wpmz_convert"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-18",
+      "name": "zlib (WPMZ 内置)",
+      "version": "1.2.3.1",
+      "purl": "pkg:generic/zlib@1.2.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.zlib.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "zlib License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[WPMZ] statically embedded in KML/base"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-19",
+      "name": "Minizip (WPMZ 内置)",
+      "version": "1.01e",
+      "purl": "pkg:generic/minizip@1.01e",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.zlib.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "zlib License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[WPMZ] statically embedded (KMZ zip)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-20",
+      "name": "uriparser (WPMZ 内置)",
+      "version": "0.7.5",
+      "purl": "pkg:generic/uriparser@0.7.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://uriparser.github.io/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[WPMZ] 静态编入 libwpmz_core.so / wpmz_convert"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-21",
+      "name": "Boost (header-only subset)",
+      "version": "1.70.0",
+      "purl": "pkg:generic/boost@1.70.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSL-1.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.boost.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Boost Software License 1.0"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[WPMZ] header-only 子集，静态编入"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-22",
+      "name": "RapidJSON (WPMZ 内置)",
+      "version": "1.1.0",
+      "purl": "pkg:generic/rapidjson@1.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/Tencent/rapidjson"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[WPMZ] 静态编入 libwpmz_core.so / wpmz_convert"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-23",
+      "name": "Eigen",
+      "version": "3.3.9",
+      "purl": "pkg:generic/Eigen@3.3.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://eigen.tuxfamily.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Mozilla Public License 2.0"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[WPMZ] 条件编译（-DUSE_FSTRAJ=ON）时静态编入 libwpmz_core.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-static-ppe-24",
+      "name": "miniz",
+      "version": "3.0.0",
+      "purl": "pkg:generic/miniz@3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Unlicense"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/richgel999/miniz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "static-ppe"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Public Domain / Unlicense"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "(static-linked / source-embedded)"
+        },
+        {
+          "name": "fh:note",
+          "value": "[PPE] 源码静态编入 libPPAL.so / libwpmz_core.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-25",
+      "name": "Armadillo",
+      "version": "9.800.4",
+      "purl": "pkg:generic/Armadillo@9.800.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://arma.sourceforge.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Apache License 2.0"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libarmadillo.so.9"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-26",
+      "name": "OpenCV",
+      "version": "4.3.0",
+      "purl": "pkg:generic/OpenCV@4.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/opencv/opencv"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Apache License 2.0"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libopencv_core.so, libopencv_core.so.4.3, libopencv_imgproc.so, libopencv_imgproc.so.4.3"
+        },
+        {
+          "name": "fh:note",
+          "value": "仅 linux-x86_64；自定义构建（/home/user/workspace/opencv-4.3.0）"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-27",
+      "name": "Xerces-C++",
+      "version": "3.2.3",
+      "purl": "pkg:generic/Xerces-C++@3.2.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/apache/xerces-c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Apache License 2.0"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libxerces-c-3.2.so"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-28",
+      "name": "Brotli",
+      "version": "1.0.7",
+      "purl": "pkg:generic/Brotli@1.0.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/google/brotli"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libbrotlicommon.so.1, libbrotlidec.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-29",
+      "name": "cURL",
+      "version": "7.68.0",
+      "purl": "pkg:generic/cURL@7.68.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "curl"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://curl.se/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "curl License (MIT/X 衍生)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libcurl-gnutls.so.4"
+        },
+        {
+          "name": "fh:note",
+          "value": "Ubuntu focal libcurl4（GnuTLS 变体）"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-30",
+      "name": "Expat",
+      "version": "2.2.9",
+      "purl": "pkg:generic/Expat@2.2.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/libexpat/libexpat"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libexpat.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-31",
+      "name": "libffi",
+      "version": "3.3",
+      "purl": "pkg:generic/libffi@3.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/libffi/libffi"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libffi.so.7"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-32",
+      "name": "Fontconfig",
+      "version": "2.13.1",
+      "purl": "pkg:generic/Fontconfig@2.13.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.freedesktop.org/wiki/Software/fontconfig/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License (historical)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libfontconfig.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-33",
+      "name": "FYBA",
+      "version": "4.1.1",
+      "purl": "pkg:generic/FYBA@4.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/kartverket/fyba"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libfyba.so.0, libfygm.so.0, libfyut.so.0"
+        },
+        {
+          "name": "fh:note",
+          "value": "上游 FYBA/FYGM/FYUT"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-34",
+      "name": "GDAL",
+      "version": "3.0.4",
+      "purl": "pkg:generic/GDAL@3.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://gdal.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT/X License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libgdal.so.26, libgdal.so.26.0.4"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-35",
+      "name": "giflib",
+      "version": "5.1.9",
+      "purl": "pkg:generic/giflib@5.1.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://giflib.sourceforge.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libgif.so.7"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-36",
+      "name": "json-c",
+      "version": "0.13.1",
+      "purl": "pkg:generic/json-c@0.13.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/json-c/json-c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libjson-c.so.4"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-37",
+      "name": "Little CMS 2",
+      "version": "2.9",
+      "purl": "pkg:generic/Little-CMS-2@2.9",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.littlecms.com/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "liblcms2.so.2"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-38",
+      "name": "nghttp2",
+      "version": "1.40.0",
+      "purl": "pkg:generic/nghttp2@1.40.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://nghttp2.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libnghttp2.so.14"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-39",
+      "name": "PROJ",
+      "version": "6.3.1",
+      "purl": "pkg:generic/PROJ@6.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://proj.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libproj.so.15"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-40",
+      "name": "libpsl",
+      "version": "0.21.0",
+      "purl": "pkg:generic/libpsl@0.21.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/rockdaboot/libpsl"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libpsl.so.5"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-41",
+      "name": "libxml2",
+      "version": "2.9.10",
+      "purl": "pkg:generic/libxml2@2.9.10",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://gitlab.gnome.org/GNOME/libxml2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libxml2.so.2"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-42",
+      "name": "libgeotiff",
+      "version": "1.5.1",
+      "purl": "pkg:generic/libgeotiff@1.5.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/OSGeo/libgeotiff"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT / Public Domain"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libgeotiff.so.5"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-43",
+      "name": "MIT Kerberos",
+      "version": "1.17",
+      "purl": "pkg:generic/MIT-Kerberos@1.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://web.mit.edu/kerberos/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libgssapi_krb5.so.2, libk5crypto.so.3, libkrb5.so.3, libkrb5support.so.0"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-44",
+      "name": "com_err (e2fsprogs)",
+      "version": "1.45.5",
+      "purl": "pkg:generic/com-err@1.45.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://web.mit.edu/kerberos/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MIT License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libcom_err.so.2"
+        },
+        {
+          "name": "fh:note",
+          "value": "Ubuntu focal libcom-err2；MIT Kerberos com_err 兼容实现"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-45",
+      "name": "CharLS",
+      "version": "2.0.0",
+      "purl": "pkg:generic/CharLS@2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/team-charls/charls"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libCharLS.so.2"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-46",
+      "name": "ARPACK-NG",
+      "version": "3.7.0",
+      "purl": "pkg:generic/ARPACK-NG@3.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/opencollab/arpack-ng"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libarpack.so.2"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-47",
+      "name": "BLAS (reference)",
+      "version": "3.9.0",
+      "purl": "pkg:generic/blas@3.9.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.netlib.org/blas/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libblas.so.3"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-48",
+      "name": "libkml",
+      "version": "1.3.0",
+      "purl": "pkg:generic/libkml@1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/libkml/libkml"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libkmlbase.so.1, libkmldom.so.1, libkmlengine.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-49",
+      "name": "LAPACK",
+      "version": "3.9.0",
+      "purl": "pkg:generic/LAPACK@3.9.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.netlib.org/lapack/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "liblapack.so.3"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-50",
+      "name": "NetCDF",
+      "version": "4.7.3",
+      "purl": "pkg:generic/NetCDF@4.7.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.unidata.ucar.edu/software/netcdf/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libnetcdf.so.15"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-51",
+      "name": "p11-kit",
+      "version": "0.23.20",
+      "purl": "pkg:generic/p11-kit@0.23.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://p11-glue.github.io/p11-glue/p11-kit.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libp11-kit.so.0"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-52",
+      "name": "PCRE",
+      "version": "8.39",
+      "purl": "pkg:generic/PCRE@8.39",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.pcre.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libpcre.so.3"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-53",
+      "name": "SuperLU",
+      "version": "5.2.1",
+      "purl": "pkg:generic/SuperLU@5.2.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://portal.nersc.gov/project/sparse/superlu/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libsuperlu.so.5"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-54",
+      "name": "uriparser",
+      "version": "0.9.3",
+      "purl": "pkg:generic/uriparser@0.9.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://uriparser.github.io/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "liburiparser.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-55",
+      "name": "util-linux (libuuid)",
+      "version": "2.34",
+      "purl": "pkg:generic/util-linux@2.34",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/util-linux/util-linux"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libuuid.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-56",
+      "name": "libwebp (WebP)",
+      "version": "0.6.1",
+      "purl": "pkg:generic/libwebp@0.6.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://chromium.googlesource.com/webm/libwebp/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libwebp.so.6"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-57",
+      "name": "Zstandard",
+      "version": "1.4.4",
+      "purl": "pkg:generic/Zstandard@1.4.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/facebook/zstd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libzstd.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-58",
+      "name": "Heimdal Kerberos",
+      "version": "7.7.0",
+      "purl": "pkg:generic/Heimdal-Kerberos@7.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/heimdal/heimdal"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 3-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libasn1.so.8, libgssapi.so.3, libhcrypto.so.4, libheimbase.so.1, libheimntlm.so.0, libhx509.so.5, libkrb5.so.26, libroken.so.18, libwind.so.0"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-59",
+      "name": "HDF4",
+      "version": "4.2.14",
+      "purl": "pkg:generic/HDF4@4.2.14",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.hdfgroup.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "HDF4 (BSD-style, HDF Group)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libdfalt.so.0, libmfhdfalt.so.0"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-60",
+      "name": "HDF5",
+      "version": "1.10.4",
+      "purl": "pkg:generic/HDF5@1.10.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.hdfgroup.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "HDF5 (BSD-style, HDF Group)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libhdf5_serial.so.103, libhdf5_serial_hl.so.100"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-61",
+      "name": "libaec",
+      "version": "1.0.4",
+      "purl": "pkg:generic/libaec@1.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://gitlab.dkrz.de/k202009/libaec"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 2-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libaec.so.0, libsz.so.2"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-62",
+      "name": "OpenJPEG",
+      "version": "2.3.1",
+      "purl": "pkg:generic/OpenJPEG@2.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.openjpeg.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "BSD 2-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libopenjp2.so.7"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-63",
+      "name": "zlib",
+      "version": "1.2.11",
+      "purl": "pkg:generic/zlib@1.2.11",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.zlib.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "zlib License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libz.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-64",
+      "name": "minizip",
+      "version": "1.1",
+      "purl": "pkg:generic/minizip@1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.zlib.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "zlib License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libminizip.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-65",
+      "name": "libpng",
+      "version": "1.6.37",
+      "purl": "pkg:generic/libpng@1.6.37",
+      "licenses": [
+        {
+          "license": {
+            "id": "libpng-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.libpng.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "libpng License"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libpng16.so.16"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-66",
+      "name": "NSPR",
+      "version": "4.25",
+      "purl": "pkg:generic/NSPR@4.25",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://hg.mozilla.org/projects/nspr"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Mozilla Public License 2.0"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libnspr4.so, libplc4.so, libplds4.so"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-67",
+      "name": "NSS",
+      "version": "3.49.1",
+      "purl": "pkg:generic/NSS@3.49.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://hg.mozilla.org/projects/nss"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Mozilla Public License 2.0"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libnss3.so, libnssutil3.so, libsmime3.so"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-68",
+      "name": "GEOS",
+      "version": "3.8.0",
+      "purl": "pkg:generic/GEOS@3.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/libgeos/geos"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libgeos-3.8.0.so, libgeos_c.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-69",
+      "name": "libxcrypt",
+      "version": "4.4.10",
+      "purl": "pkg:generic/libxcrypt@4.4.10",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/besser82/libxcrypt"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libcrypt.so.1"
+        },
+        {
+          "name": "fh:note",
+          "value": "仅 linux-aarch64"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-70",
+      "name": "OPeNDAP libdap",
+      "version": "3.20.5",
+      "purl": "pkg:generic/OPeNDAP-libdap@3.20.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-only"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.opendap.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libdap.so.25, libdapclient.so.6"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-71",
+      "name": "GnuTLS",
+      "version": "3.6.13",
+      "purl": "pkg:generic/GnuTLS@3.6.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.gnutls.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libgnutls.so.30"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-72",
+      "name": "keyutils",
+      "version": "1.6",
+      "purl": "pkg:generic/keyutils@1.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libkeyutils.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-73",
+      "name": "GNU Libtool (libltdl)",
+      "version": "2.4.6",
+      "purl": "pkg:generic/libtool@2.4.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.gnu.org/software/libtool/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libltdl.so.7"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-74",
+      "name": "unixODBC",
+      "version": "2.3.6",
+      "purl": "pkg:generic/unixODBC@2.3.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.unixodbc.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libodbc.so.2, libodbcinst.so.2"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-75",
+      "name": "librtmp",
+      "version": "2.4+20151223.gitfa8646d.1",
+      "purl": "pkg:generic/librtmp@2.4+20151223.gitfa8646d.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://rtmpdump.mplayerhq.hu/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "librtmp.so.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-76",
+      "name": "libssh",
+      "version": "0.9.3",
+      "purl": "pkg:generic/libssh@0.9.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.libssh.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libssh.so.4"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-77",
+      "name": "GNU Libtasn1",
+      "version": "4.16.0",
+      "purl": "pkg:generic/GNU-Libtasn1@4.16.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.gnu.org/software/libtasn1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libtasn1.so.6"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-78",
+      "name": "GCC libquadmath",
+      "version": "10.x",
+      "purl": "pkg:generic/GCC-libquadmath@10.x",
+      "licenses": [
+        {
+          "expression": "LGPL-2.1-or-later OR GPL-3.0-or-later WITH GCC-exception-3.1"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://gcc.gnu.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+ (GCC Runtime Library Exception)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libquadmath.so.0"
+        },
+        {
+          "name": "fh:note",
+          "value": "仅 linux-x86_64；GCC 10 运行时"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-79",
+      "name": "GCC libgfortran",
+      "version": "10.x",
+      "purl": "pkg:generic/GCC-libgfortran@10.x",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later WITH GCC-exception-3.1"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://gcc.gnu.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "GPL-3.0+ with GCC Runtime Library Exception"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libgfortran.so.5"
+        },
+        {
+          "name": "fh:note",
+          "value": "GCC 10 运行时"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-80",
+      "name": "GMP",
+      "version": "6.2.0",
+      "purl": "pkg:generic/GMP@6.2.0",
+      "licenses": [
+        {
+          "expression": "LGPL-3.0-or-later OR GPL-2.0-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://gmplib.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-3.0+ / GPL-2.0+ (dual)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libgmp.so.10"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-81",
+      "name": "Nettle",
+      "version": "3.5.1",
+      "purl": "pkg:generic/Nettle@3.5.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.lysator.liu.se/~nisse/nettle/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libnettle.so.7, libhogweed.so.5"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-82",
+      "name": "GNU Libidn2",
+      "version": "2.2.0",
+      "purl": "pkg:generic/GNU-Libidn2@2.2.0",
+      "licenses": [
+        {
+          "expression": "LGPL-3.0-or-later OR GPL-2.0-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.gnu.org/software/libidn/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-3.0+ / GPL-2.0+ (dual)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libidn2.so.0"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-83",
+      "name": "GNU libunistring",
+      "version": "0.9.10",
+      "purl": "pkg:generic/GNU-libunistring@0.9.10",
+      "licenses": [
+        {
+          "expression": "LGPL-3.0-or-later OR GPL-2.0-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.gnu.org/software/libunistring/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "LGPL-3.0+ / GPL-2.0+ (dual)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libunistring.so.2"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-84",
+      "name": "JBIG-KIT",
+      "version": "2.1",
+      "purl": "pkg:generic/JBIG-KIT@2.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-or-later"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.cl.cam.ac.uk/~mgk25/jbigkit/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "GPL-2.0+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libjbig.so.0"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-85",
+      "name": "Poppler",
+      "version": "0.86.1",
+      "purl": "pkg:generic/Poppler@0.86.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://poppler.freedesktop.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "GPL-2.0-only"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libpoppler.so.97"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-86",
+      "name": "MySQL Client Library",
+      "version": "8.0.35",
+      "purl": "pkg:generic/MySQL-Client-Library@8.0.35",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-only WITH Universal-FOSS-exception-1.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://dev.mysql.com/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "GPL-2.0 + MySQL FOSS License Exception"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libmysqlclient.so.21"
+        },
+        {
+          "name": "fh:note",
+          "value": "FOSS Exception 适用于特定开源许可证程序"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-87",
+      "name": "FreeXL",
+      "version": "1.0.5",
+      "purl": "pkg:generic/FreeXL@1.0.5",
+      "licenses": [
+        {
+          "expression": "MPL-1.1 OR LGPL-2.1-or-later OR GPL-2.0-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.gaia-gis.it/fossil/freexl/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MPL-1.1 / LGPL-2.1+ / GPL-2.0+ (tri-license)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libfreexl.so.1"
+        },
+        {
+          "name": "fh:note",
+          "value": "本 SDK 按 MPL-1.1 条款使用"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-88",
+      "name": "SpatiaLite",
+      "version": "4.3.0a",
+      "purl": "pkg:generic/SpatiaLite@4.3.0a",
+      "licenses": [
+        {
+          "expression": "MPL-1.1 OR LGPL-2.1-or-later OR GPL-2.0-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.gaia-gis.it/fossil/libspatialite/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "MPL-1.1 / LGPL-2.1+ / GPL-2.0+ (tri-license)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libspatialite.so.7"
+        },
+        {
+          "name": "fh:note",
+          "value": "本 SDK 按 MPL-1.1 条款使用"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-89",
+      "name": "EPSILON",
+      "version": "0.9.2",
+      "purl": "pkg:generic/EPSILON@0.9.2",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later OR LGPL-3.0-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://sourceforge.net/projects/epsilon-project/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "GPL-3.0+ / LGPL-3.0+ (dual); 本 SDK 按 LGPL-3.0+ 使用"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libepsilon.so.1"
+        },
+        {
+          "name": "fh:note",
+          "value": "本 SDK 按 LGPL-2.0+ 条款使用"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-90",
+      "name": "FreeType",
+      "version": "2.10.1",
+      "purl": "pkg:generic/FreeType@2.10.1",
+      "licenses": [
+        {
+          "expression": "FTL OR GPL-2.0-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.freetype.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "FreeType License (FTL) / GPL-2.0+ (dual)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libfreetype.so.6"
+        },
+        {
+          "name": "fh:note",
+          "value": "本 SDK 按 FTL 使用"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-91",
+      "name": "OpenLDAP",
+      "version": "2.4.49",
+      "purl": "pkg:generic/OpenLDAP@2.4.49",
+      "licenses": [
+        {
+          "license": {
+            "id": "OLDAP-2.8"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.openldap.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "OpenLDAP Public License 2.8"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "liblber-2.4.so.2, libldap_r-2.4.so.2"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-92",
+      "name": "ICU",
+      "version": "66.1",
+      "purl": "pkg:generic/ICU@66.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ICU"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://icu.unicode.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "ICU License (Unicode License)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libicudata.so.66, libicuuc.so.66"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-93",
+      "name": "libjpeg-turbo",
+      "version": "2.0.3",
+      "purl": "pkg:generic/libjpeg-turbo@2.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "IJG"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.ijg.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "IJG License (libjpeg-turbo)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libjpeg.so.8"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-94",
+      "name": "libtiff",
+      "version": "4.1.0",
+      "purl": "pkg:generic/libtiff@4.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "libtiff"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://libtiff.gitlab.io/libtiff/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "libtiff License (BSD-like)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libtiff.so.5"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-95",
+      "name": "bzip2",
+      "version": "1.0.8",
+      "purl": "pkg:generic/bzip2@1.0.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "bzip2-1.0.6"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://sourceware.org/bzip2/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "bzip2 License (BSD-like)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libbz2.so.1.0"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-96",
+      "name": "PostgreSQL (libpq)",
+      "version": "12.17",
+      "purl": "pkg:generic/postgresql@12.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "PostgreSQL"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.postgresql.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "PostgreSQL License (MIT-like)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libpq.so.5"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-97",
+      "name": "Cyrus SASL",
+      "version": "2.1.27",
+      "purl": "pkg:generic/Cyrus-SASL@2.1.27",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-4-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.cyrusimap.org/sasl/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "CMU BSD-4-Clause"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libsasl2.so.2"
+        },
+        {
+          "name": "fh:note",
+          "value": "第 4 条款要求致谢 Carnegie Mellon University"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-98",
+      "name": "CFITSIO",
+      "version": "3.470",
+      "purl": "pkg:generic/CFITSIO@3.470",
+      "licenses": [
+        {
+          "license": {
+            "name": "NASA-permissive"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://heasarc.gsfc.nasa.gov/fitsio/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "NASA/GSFC permissive (CFITSIO)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libcfitsio.so.8"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-99",
+      "name": "Qhull",
+      "version": "7.2.0 (2015.2)",
+      "purl": "pkg:generic/qhull@7.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Qhull"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "http://www.qhull.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Qhull License (custom permissive)"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libqhull.so.7"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-100",
+      "name": "OGDI",
+      "version": "4.1.0",
+      "purl": "pkg:generic/OGDI@4.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "OGDI"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/libogdi/ogdi"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "OGDI permissive / MIT-like"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libogdi.so.4.1"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-101",
+      "name": "XZ Utils (liblzma)",
+      "version": "5.2.4",
+      "purl": "pkg:generic/xz-utils@5.2.4",
+      "licenses": [
+        {
+          "expression": "LicenseRef-Public-Domain OR LGPL-2.1-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://tukaani.org/xz/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Public Domain (core) / LGPL-2.1+"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "liblzma.so.5"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-deps-ubuntu-102",
+      "name": "SQLite",
+      "version": "3.31.1",
+      "purl": "pkg:generic/SQLite@3.31.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Public Domain"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.sqlite.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "deps-ubuntu"
+        },
+        {
+          "name": "fh:license_display",
+          "value": "Public Domain"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libsqlite3.so.0"
+        },
+        {
+          "name": "fh:platforms",
+          "value": "linux-x86_64, linux-aarch64"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-proprietary-0",
+      "name": "libflighthubsdk_jni.(so|dylib)",
+      "version": "3.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "DJI Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "dji-proprietary"
+        },
+        {
+          "name": "fh:note",
+          "value": "SDK JNI 桥接层（含静态编入的开源组件，见上文）"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libflighthubsdk_jni.so, libflighthubsdk_jni.dylib"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-proprietary-1",
+      "name": "libdrtc_device_sdk.so",
+      "version": "3.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "DJI Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "dji-proprietary"
+        },
+        {
+          "name": "fh:note",
+          "value": "DJI DRTC device SDK"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libdrtc_device_sdk.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-proprietary-2",
+      "name": "libdrpc.so",
+      "version": "3.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "DJI Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "dji-proprietary"
+        },
+        {
+          "name": "fh:note",
+          "value": "DJI DRTC RPC"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libdrpc.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-proprietary-3",
+      "name": "libPPAL.so",
+      "version": "3.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "DJI Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "dji-proprietary"
+        },
+        {
+          "name": "fh:note",
+          "value": "DJI PPE 航线路径算法库"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libPPAL.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-proprietary-4",
+      "name": "libwpmz_core.so",
+      "version": "3.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "DJI Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "dji-proprietary"
+        },
+        {
+          "name": "fh:note",
+          "value": "DJI WPMZ 航线解析/转换/打包库"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "libwpmz_core.so"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "fh-proprietary-5",
+      "name": "wpmz_convert",
+      "version": "3.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "DJI Proprietary"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fh:component_scope",
+          "value": "dji-proprietary"
+        },
+        {
+          "name": "fh:note",
+          "value": "DJI WPMZ 转换 CLI"
+        },
+        {
+          "name": "fh:native_libraries",
+          "value": "wpmz_convert"
+        }
+      ]
+    }
+  ]
+}

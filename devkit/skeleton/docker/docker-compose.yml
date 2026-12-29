@@ -44,6 +44,28 @@ services:
       FH_SKELETON_SDK_ADDRESS: ${FH_SKELETON_SDK_ADDRESS:-}
       FH_SKELETON_SDK_PORT: ${FH_SKELETON_SDK_PORT:-443}
       FH_SKELETON_SDK_NOTIFICATION_SERVER: ${FH_SKELETON_SDK_NOTIFICATION_SERVER:-}
+      FH_SKELETON_SDK_AUTH_HEADER_KEY: ${FH_SKELETON_SDK_AUTH_HEADER_KEY:-}
+      FH_SKELETON_SDK_AUTH_HEADER_VALUE: ${FH_SKELETON_SDK_AUTH_HEADER_VALUE:-}
+      FH_FOV_DEMO_ENABLED: ${FH_FOV_DEMO_ENABLED:-true}
+      FH_SKELETON_SDK_DRTC_CONFIG: ${FH_SKELETON_SDK_DRTC_CONFIG:-}
+      FH_FOV_DEMO_ORYX_WHIP_URL_TEMPLATE: ${FH_FOV_DEMO_ORYX_WHIP_URL_TEMPLATE:-http://oryx:2022/rtc/v1/whip/?app=live&stream={streamKey}}
+      FH_FOV_DEMO_ORYX_WHEP_URL_TEMPLATE: ${FH_FOV_DEMO_ORYX_WHEP_URL_TEMPLATE:-/oryx/rtc/v1/whep/?app=live&stream={streamKey}}
+      FH_FOV_DEMO_ORYX_PUBLISH_SECRET: ${FH_FOV_DEMO_ORYX_PUBLISH_SECRET:-}
+      FH_FOV_DEMO_LIVE_INPUT_FORMAT: ${FH_FOV_DEMO_LIVE_INPUT_FORMAT:-auto}
+      FH_FOV_DEMO_LIVE_TRANSCODE_TO_H264: ${FH_FOV_DEMO_LIVE_TRANSCODE_TO_H264:-true}
+      FH_FOV_DEMO_LIVE_FFMPEG_PATH: ${FH_FOV_DEMO_LIVE_FFMPEG_PATH:-ffmpeg}
+      FH_FOV_DEMO_STICK_INTERVAL_MS: ${FH_FOV_DEMO_STICK_INTERVAL_MS:-50}
+      FH_FOV_DEMO_DRONE_PAYLOAD_INDEX: ${FH_FOV_DEMO_DRONE_PAYLOAD_INDEX:-}
+      FH_FOV_DEMO_WEBSOCKET_ALLOWED_ORIGIN_PATTERNS: ${FH_FOV_DEMO_WEBSOCKET_ALLOWED_ORIGIN_PATTERNS:-http://localhost:*,http://127.0.0.1:*}
+      # 媒体代理回源对象存储（:30802）的受信 CA：私有化部署用自签 CA 签发，JVM 默认信任库不认得，
+      # 不配置时 /media/{id}/content 会因 PKIX 握手失败返回 502（照片/视频无法预览）。
+      # MEDIA_PROXY_CA_FILE 填宿主机上的 CA 证书（PEM），compose 自动挂进容器并追加信任（不是 trust-all）；
+      # 留空则挂 /dev/null 且路径置空，行为与原先完全一致。
+      FH_SKELETON_FEATURE_MEDIA_PROXY_TRUSTED_CERT_PATH: ${MEDIA_PROXY_CA_FILE:+/etc/fh-skeleton/media-proxy-ca.pem}
+      # 设备库查询复用已挂载 CA；可单独指定容器内的可信证书路径。
+      FH_SKELETON_FEATURE_DASHBOARD_INVENTORY_TRUSTED_CERT_PATH: ${FH_SKELETON_FEATURE_DASHBOARD_INVENTORY_TRUSTED_CERT_PATH:-${FH_SKELETON_SDK_SSL_CA_PATH:-${MEDIA_PROXY_CA_FILE:+/etc/fh-skeleton/media-proxy-ca.pem}}}
+    volumes:
+      - ${MEDIA_PROXY_CA_FILE:-/dev/null}:/etc/fh-skeleton/media-proxy-ca.pem:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/pf-devkit/ai-plugin/skeleton/actuator/health"]
       interval: 10s
@@ -98,4 +120,18 @@ services:
       VITE_TIANDITU_KEY: ${TIANDITU_KEY:-}
     depends_on:
       - skeleton
+      - oryx
+    restart: unless-stopped
+
+  # fov-demo 直播所需的 Oryx（SRS WebRTC）。nginx 的 /oryx/ 反代依赖该服务名，
+  # 因此默认启动；不启用 fov-demo 时可通过 FH_FOV_DEMO_ENABLED=false 关闭后端模块，
+  # 但前端仍会保留该反代 location（仅直播功能不可用）。
+  oryx:
+    image: registry.cn-hangzhou.aliyuncs.com/ossrs/oryx:5
+    container_name: fh-skeleton-oryx
+    ports:
+      - "12022:2022"
+      - "8000:8000/udp"
+    environment:
+      TZ: Asia/Shanghai
     restart: unless-stopped

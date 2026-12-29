@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * FhTakeoffTool 和 FhReturnHomeTool 单元测试。
- * 覆盖 session 校验、DRC/控制权前置条件、参数校验及 mock 模式正常流程。
+ * 覆盖 session 校验、机场托管不抢控/不建 DRC 的语义、参数校验及 mock 模式正常流程。
  *
  * @author DJI FlightHub SDK Team
  */
@@ -80,10 +80,9 @@ class FhTakeoffToolTest {
     }
 
     @Test
-    void takeoff_shouldAutoAcquireDrcLink_whenNotEstablished() {
-        // 建立 session，设置控制权但不设置 DRC 链路 → 应自动连接 DRC
+    void takeoff_shouldNotAcquireControlOrDrc_whenDockBased() {
+        // 机场托管起飞走 HTTP 管理通道：不应抢占飞行控制权，也不应建立 DRC 链路
         SessionContext session = sessionManager.createSession("uuid", "ws");
-        session.setActiveControlDevice(DRONE_SN);
 
         Map<String, Object> result = takeoffTool.execute(Map.of(
                 "drone_sn", DRONE_SN,
@@ -92,9 +91,9 @@ class FhTakeoffToolTest {
                 "confirm", true
         ));
 
-        assertEquals(true, result.get("success"),
-                "DRC 链路应自动建立，无需额外确认");
-        assertTrue(session.hasDrcLinkTo(DRONE_SN));
+        assertEquals(true, result.get("success"));
+        assertFalse(session.hasControlOf(DRONE_SN), "机场起飞不应抢占飞行控制权");
+        assertFalse(session.hasDrcLinkTo(DRONE_SN), "机场起飞不应建立 DRC 链路");
     }
 
     @Test
@@ -558,8 +557,8 @@ class FhTakeoffToolTest {
     }
 
     @Test
-    void rth_shouldAutoAcquireControl_whenNoControlAuthority() {
-        // 建立 session 但不设置控制权 → 应自动获取
+    void rth_shouldNotAcquireControl_whenDockBased() {
+        // 机场托管返航走 HTTP 管理通道：不应抢占飞行控制权
         SessionContext session = sessionManager.createSession("uuid", "ws");
 
         Map<String, Object> result = rthTool.execute(Map.of(
@@ -567,9 +566,8 @@ class FhTakeoffToolTest {
                 "confirm", true
         ));
 
-        assertEquals(true, result.get("success"),
-                "控制权应自动获取，无需额外确认");
-        assertTrue(session.hasControlOf(DRONE_SN));
+        assertEquals(true, result.get("success"));
+        assertFalse(session.hasControlOf(DRONE_SN), "机场返航不应抢占飞行控制权");
     }
 
     @Test

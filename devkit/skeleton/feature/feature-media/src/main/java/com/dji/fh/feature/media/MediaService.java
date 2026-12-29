@@ -46,6 +46,7 @@ public class MediaService {
      * 查询媒体文件列表。
      *
      * @param deviceSn   设备 SN（null 表示不过滤）
+     * @param flightId   飞行任务 ID（null 或空白表示不过滤）
      * @param fileType   文件类型：photo / video / all
      * @param startTime  起始时间 ISO 8601（null 不限）
      * @param endTime    结束时间 ISO 8601（null 不限）
@@ -53,12 +54,12 @@ public class MediaService {
      * @param pageSize   每页大小
      * @return 分页响应
      */
-    public MediaListResponse listFiles(String deviceSn, String fileType,
+    public MediaListResponse listFiles(String deviceSn, String flightId, String fileType,
                                        String startTime, String endTime,
                                        int startIndex, int pageSize) {
         int effectivePageSize = clampPageSize(pageSize);
-        LOG.debug("媒体列表查询：deviceSn={}, fileType={}, startIndex={}, pageSize={}",
-                deviceSn, fileType, startIndex, effectivePageSize);
+        LOG.debug("媒体列表查询：deviceSn={}, flightId={}, fileType={}, startIndex={}, pageSize={}",
+                deviceSn, flightId, fileType, startIndex, effectivePageSize);
         return new MediaListResponse(List.of(), 0, startIndex, effectivePageSize, false);
     }
 

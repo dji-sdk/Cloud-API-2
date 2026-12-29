@@ -29,6 +29,8 @@ export interface FlightExecution {
   folderId?: number | null
   /** 是否有可用媒体文件夹（folderId 非空且 photoCount>0 才可重建） */
   available?: boolean
+  /** 不可重建原因码（后端给出，用于展示具体原因） */
+  unavailableReason?: string | null
 }
 
 export interface WaylineFolder {

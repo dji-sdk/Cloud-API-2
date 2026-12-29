@@ -81,6 +81,12 @@ public class TileProxyController {
     /** 默认 Content-Type. */
     private static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
 
+    /** 允许的上游协议：HTTP. */
+    private static final String HTTP_SCHEME = "http";
+
+    /** 允许的上游协议：HTTPS. */
+    private static final String HTTPS_SCHEME = "https";
+
     private final TerraService terraService;
     private final HttpClient httpClient;
 
@@ -148,12 +154,35 @@ public class TileProxyController {
             return ResponseEntity.badRequest().build();
         }
 
-        TileStorageInfo info = terraService.getTileStorageInfo(fileId);
-        String objectUrl = info.storageBaseUrl() + info.filePrefix() + subPath;
-
         try {
+            TileStorageInfo storageInfo = terraService.getTileStorageInfo(fileId);
+            if (storageInfo == null || storageInfo.storageBaseUrl() == null
+                    || storageInfo.storageBaseUrl().isBlank()) {
+                LOG.warn("瓦片代理缺少存储信息：fileId={}", fileId);
+                return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+            }
+            String storageHost = URI.create(storageInfo.storageBaseUrl()).getHost();
+            // SDK 实现向平台网关换取带签名的读取地址；直读私有 MinIO 会 403
+            String objectUrl = terraService.resolveTileReadUrl(storageInfo, subPath);
+            URI objectUri = URI.create(objectUrl);
+            String scheme = objectUri.getScheme();
+            if (!HTTPS_SCHEME.equalsIgnoreCase(scheme) && !HTTP_SCHEME.equalsIgnoreCase(scheme)) {
+                LOG.warn("瓦片代理拒绝非法协议的上游地址：fileId={}, scheme={}", fileId, scheme);
+                return ResponseEntity.badRequest().build();
+            }
+            // 防 SSRF：上游地址主机必须与 SDK 返回的存储桶地址一致，禁止跳转到其他主机
+            if (storageHost == null || objectUri.getHost() == null) {
+                LOG.warn("瓦片代理上游地址缺少主机：fileId={}, host={}, expected={}",
+                        fileId, objectUri.getHost(), storageHost);
+                return ResponseEntity.badRequest().build();
+            }
+            if (!objectUri.getHost().equals(storageHost)) {
+                LOG.warn("瓦片代理拒绝非存储主机的上游地址：fileId={}, host={}, expected={}",
+                        fileId, objectUri.getHost(), storageHost);
+                return ResponseEntity.badRequest().build();
+            }
             HttpRequest upstreamReq = HttpRequest.newBuilder()
-                    .uri(URI.create(objectUrl))
+                    .uri(objectUri)
                     .timeout(UPSTREAM_TIMEOUT)
                     .GET()
                     .build();
@@ -171,6 +200,9 @@ public class TileProxyController {
             headers.set(HttpHeaders.CACHE_CONTROL, "public, max-age=86400");
 
             return new ResponseEntity<>(upstreamResp.body(), headers, HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            LOG.warn("瓦片代理上游地址非法：fileId={}, reason={}", fileId, e.getMessage());
+            return ResponseEntity.badRequest().build();
         } catch (IOException e) {
             LOG.error("瓦片代理 IO 异常，fileId={}, subPath={}", fileId, subPath, e);
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();

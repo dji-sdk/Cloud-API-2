@@ -28,6 +28,7 @@ import {
   deleteUser,
 } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
+import { formatDateTime } from '@/utils/format'
 import { RefreshCw } from 'lucide-vue-next'
 
 const authStore = useAuthStore()
@@ -178,15 +179,8 @@ function roleLabel(role: string): string {
   return role === 'admin' ? '管理员' : '用户'
 }
 
-function formatDate(dateStr: string | null): string {
-  if (!dateStr) {
-    return '-'
-  }
-  try {
-    return new Date(dateStr).toLocaleString('zh-CN')
-  } catch {
-    return dateStr
-  }
+function formatDate(epochSeconds: number | null): string {
+  return formatDateTime(epochSeconds) || '-'
 }
 
 onMounted(loadUsers)

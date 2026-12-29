@@ -26,6 +26,8 @@ import com.dji.fh.feature.dashboard.dto.ExecutionStatsDto;
 import com.dji.fh.feature.dashboard.dto.FlightStatsDto;
 import com.dji.fh.feature.dashboard.dto.RelayStatsDto;
 import com.dji.fh.feature.dashboard.dto.TaskStatsDto;
+import com.dji.fh.feature.dashboard.spi.AssetInventoryService;
+import com.dji.fh.feature.dashboard.spi.AssetInventoryService.AssetDevice;
 import com.dji.fh.feature.dashboard.spi.FlightTaskQueryService;
 import com.dji.fh.feature.dashboard.spi.FlightTaskQueryService.TaskSummary;
 import com.dji.fh.feature.dashboard.spi.MediaCountService;
@@ -39,6 +41,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import org.slf4j.Logger;
@@ -50,7 +53,7 @@ import org.slf4j.LoggerFactory;
  * <p>从多个 SPI 聚合数据；SDK 模式下通过 {@code SdkDashboardAutoConfiguration}
  * 注入真实 SDK 实现，mock 模式下使用默认 mock 实现。
  *
- * <p>SDK 尚无对应接口的字段（中继站、报告、飞行时长/里程）标记为 mock。
+ * <p>SDK 尚无对应接口的字段（报告）标记为 mock；资产统计取自设备库，地图取自设备拓扑。
  *
  * @author DJI DevKit Team
  */
@@ -58,7 +61,12 @@ public class DashboardService {
 
     private static final Logger LOG = LoggerFactory.getLogger(DashboardService.class);
 
-    private static final int MOCK_RELAY_TOTAL = 10;
+    private static final String CLASS_DOCK = "dock";
+    private static final String CLASS_AIRPORT = "airport";
+    private static final String CLASS_DRONE = "drone";
+    private static final String CLASS_RELAY = "relay";
+    private static final String CLASS_BASE_STATION = "base_station";
+
     private static final int MOCK_REPORT_COUNT = 15;
 
     private final DeviceStatusService deviceService;
@@ -67,6 +75,7 @@ public class DashboardService {
     private final MediaCountService mediaCountService;
     private final ModelCountService modelCountService;
     private final PersonnelCountService personnelCountService;
+    private final AssetInventoryService assetInventoryService;
 
     /**
      * 构造函数。
@@ -77,19 +86,22 @@ public class DashboardService {
      * @param mediaCountService     媒体文件计数服务
      * @param modelCountService     模型文件计数服务
      * @param personnelCountService 人员计数服务
+     * @param assetInventoryService 资产设备库查询服务
      */
     public DashboardService(DeviceStatusService deviceService,
                             FlightTaskQueryService taskQueryService,
                             WaylineQueryService waylineQueryService,
                             MediaCountService mediaCountService,
                             ModelCountService modelCountService,
-                            PersonnelCountService personnelCountService) {
+                            PersonnelCountService personnelCountService,
+                            AssetInventoryService assetInventoryService) {
         this.deviceService = deviceService;
         this.taskQueryService = taskQueryService;
         this.waylineQueryService = waylineQueryService;
         this.mediaCountService = mediaCountService;
         this.modelCountService = modelCountService;
         this.personnelCountService = personnelCountService;
+        this.assetInventoryService = assetInventoryService;
     }
 
     /**
@@ -99,12 +111,17 @@ public class DashboardService {
      * @return 聚合 DTO
      */
     public DashboardStatsDto getStats(String range) {
-        List<DeviceState> allDevices = deviceService.listAll();
+        Map<String, AssetDevice> inventoryBySn = new LinkedHashMap<>();
+        for (AssetDevice device : assetInventoryService.listDevices()) {
+            inventoryBySn.putIfAbsent(device.sn(), device);
+        }
+        List<AssetDevice> inventory = List.copyOf(inventoryBySn.values());
+        List<DeviceState> allDevices = flattenDevices(deviceService.listAll());
         List<TaskSummary> tasks = queryTasksSafely(range);
         return new DashboardStatsDto(
-                aggregateDocks(allDevices),
-                aggregateDrones(allDevices),
-                mockRelays(),
+                aggregateDocks(inventory),
+                aggregateDrones(inventory),
+                aggregateRelays(inventory),
                 buildCounts(),
                 buildDataResults(range),
                 aggregateTasks(tasks, range),
@@ -133,34 +150,107 @@ public class DashboardService {
      * 本服务不消费 {@code FlightTaskProgressEvent}，无从判断在线机场正在执行作业还是调试，
      * 因此一律计入「空闲」并保证四项之和恒等于 {@code total}。
      *
-     * <p>数据源与 {@code GET /api/v1/devices} 完全同源（同一 {@link DeviceStatusService} 实例，
-     * 见 {@link #getStats}），所以机场的在线判定若有误，两个出口会同时出错 ——
-     * 现场现象为 {@code /devices} 返回 {@code online: true}，而看板显示
-     * 「空闲 1（100.0%）、离线 0」，与之矛盾。
+     * <p>在线状态仅取设备库快照，不叠加地图服务中的 SDK 事件或存活超时判定。
      *
-     * @param allDevices 设备状态全量列表
+     * @param allDevices 设备库全量列表
      * @return 机场状态汇总，四项计数之和恒等于 total
      */
-    private DockStatsDto aggregateDocks(List<DeviceState> allDevices) {
-        List<DeviceState> docks = allDevices.stream()
-                .filter(d -> d.deviceType() == DeviceType.DOCK)
-                .toList();
+    private DockStatsDto aggregateDocks(List<AssetDevice> allDevices) {
+        List<AssetDevice> docks = filterByKind(allDevices, AssetKind.DOCK);
         int total = docks.size();
-        int online = (int) docks.stream().filter(DeviceState::online).count();
+        int online = countOnline(docks);
         return new DockStatsDto(total, online, 0, 0, total - online);
     }
 
-    private DroneStatsDto aggregateDrones(List<DeviceState> allDevices) {
-        List<DeviceState> drones = allDevices.stream()
-                .filter(d -> d.deviceType() == DeviceType.DRONE)
-                .toList();
+    private DroneStatsDto aggregateDrones(List<AssetDevice> allDevices) {
+        List<AssetDevice> drones = filterByKind(allDevices, AssetKind.DRONE);
         int total = drones.size();
-        int online = (int) drones.stream().filter(DeviceState::online).count();
+        int online = countOnline(drones);
         return new DroneStatsDto(total, online, total - online);
     }
 
-    private RelayStatsDto mockRelays() {
-        return new RelayStatsDto(MOCK_RELAY_TOTAL, 0, MOCK_RELAY_TOTAL, true);
+    private RelayStatsDto aggregateRelays(List<AssetDevice> allDevices) {
+        List<AssetDevice> relays = filterByKind(allDevices, AssetKind.RELAY);
+        int total = relays.size();
+        int online = countOnline(relays);
+        return new RelayStatsDto(total, online, total - online, false);
+    }
+
+    private static List<AssetDevice> filterByKind(List<AssetDevice> devices, AssetKind kind) {
+        return devices.stream().filter(d -> classify(d.deviceClass()) == kind).toList();
+    }
+
+    private static int countOnline(List<AssetDevice> devices) {
+        return (int) devices.stream().filter(AssetDevice::online).count();
+    }
+
+    /**
+     * 递归展开设备树并按 SN 去重，保持先序顺序。
+     *
+     * <p>{@code listAll()} 只返回顶层设备，飞行器、真机场、中继站都挂在遥控器 / 机场 / 基站的
+     * {@code childDevices} 下，必须展开后才能生成完整地图标记。
+     *
+     * @param topLevel 顶层设备列表
+     * @return 展开且去重后的扁平设备列表
+     */
+    private static List<DeviceState> flattenDevices(List<DeviceState> topLevel) {
+        Map<String, DeviceState> bySn = new LinkedHashMap<>();
+        for (DeviceState device : topLevel) {
+            collectDevice(device, bySn);
+        }
+        return List.copyOf(bySn.values());
+    }
+
+    private static void collectDevice(DeviceState device, Map<String, DeviceState> bySn) {
+        bySn.putIfAbsent(device.sn(), device);
+        if (device.childDevices() == null) {
+            return;
+        }
+        for (DeviceState child : device.childDevices()) {
+            collectDevice(child, bySn);
+        }
+    }
+
+    /**
+     * 按 SDK 原始 deviceClass 归类地图设备；类别缺失时保留 deviceType 回退。
+     *
+     * <p>基站（base_station，即 O4 地面站）本身就是中继站，与 relay 类设备一并计入中继站；
+     * 340 拓扑下机场数取基站下的真机场（dock），而不是基站本身。
+     * 遥控器（rc）是承载设备，不计入任何资产。
+     *
+     * @param device 设备状态
+     * @return 资产类别
+     */
+    private static AssetKind classify(DeviceState device) {
+        String cls = device.deviceClass();
+        if (cls == null || cls.isBlank()) {
+            return device.deviceType() == DeviceType.DOCK ? AssetKind.DOCK : AssetKind.DRONE;
+        }
+        return classify(cls);
+    }
+
+    private static AssetKind classify(String cls) {
+        if (cls == null || cls.isBlank()) {
+            return AssetKind.OTHER;
+        }
+        return switch (cls.toLowerCase(Locale.ROOT)) {
+            case CLASS_DOCK, CLASS_AIRPORT -> AssetKind.DOCK;
+            case CLASS_DRONE -> AssetKind.DRONE;
+            case CLASS_RELAY, CLASS_BASE_STATION -> AssetKind.RELAY;
+            default -> AssetKind.OTHER;
+        };
+    }
+
+    /** 看板资产类别。 */
+    private enum AssetKind {
+        /** 机场（一体机场 airport / 340 真机场 dock）。 */
+        DOCK,
+        /** 飞行器。 */
+        DRONE,
+        /** 中继站（基站 base_station 与 relay 类设备）。 */
+        RELAY,
+        /** 遥控器等承载设备，不单独计入资产。 */
+        OTHER
     }
 
     // ==================== 计数指标 ====================
@@ -275,7 +365,7 @@ public class DashboardService {
             }
             switch (task.status()) {
                 case "SUCCESS" -> counts[0]++;
-                case "PAUSED", "CANCELLED" -> counts[1]++;
+                case "PAUSED", "SUSPENDED", "CANCELLED" -> counts[1]++;
                 case "FAILED" -> counts[2]++;
                 default -> { /* CREATED / PREPARING / QUEUED / EXECUTING 不计入已完结统计 */ }
             }
@@ -378,7 +468,8 @@ public class DashboardService {
     private List<DeviceMarkerDto> buildDeviceMarkers(List<DeviceState> allDevices) {
         List<DeviceMarkerDto> markers = new ArrayList<>();
         for (DeviceState device : allDevices) {
-            if (!device.online()) {
+            AssetKind kind = classify(device);
+            if (!device.online() || (kind != AssetKind.DOCK && kind != AssetKind.DRONE)) {
                 continue;
             }
             double lat = 0;
@@ -387,7 +478,7 @@ public class DashboardService {
                 lat = extractDouble(device.lastOsd().attributes(), "lat", "latitude");
                 lng = extractDouble(device.lastOsd().attributes(), "lng", "longitude");
             }
-            String type = device.deviceType() == DeviceType.DOCK ? "dock" : "drone";
+            String type = kind == AssetKind.DOCK ? "dock" : "drone";
             markers.add(new DeviceMarkerDto(device.sn(), type, device.name(), "online", lat, lng));
         }
         return markers;

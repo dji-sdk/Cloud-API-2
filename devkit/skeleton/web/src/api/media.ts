@@ -77,6 +77,9 @@ export async function fetchMediaList(params: MediaListParams = {}): Promise<Medi
   if (params.deviceSn) {
     query.set('device_sn', params.deviceSn)
   }
+  if (params.flightId) {
+    query.set('flight_id', params.flightId)
+  }
   if (params.fileType && params.fileType !== 'all') {
     query.set('file_type', params.fileType)
   }

@@ -27,6 +27,18 @@ if [ -z "$FH_HTTP_AUTH_KEY" ] && [ -f /deploy/env.map ]; then
     fi
 fi
 
+# 配置缺失告警：env.map 未挂载（如 Helm chart 漏挂 /deploy）且未显式设置地址时，
+# SDK 会静默回退 http://localhost:30812，表现为 WebSocket errno=111、工作空间级接口全部 ERROR_OPERATION_FAILED，
+# 此处提前在启动日志中暴露原因，便于现场排查（HYAPP-214255）
+if [ -z "$FH_SERVER_ADDRESS" ]; then
+    echo "WARN: FH_SERVER_ADDRESS is not set and /deploy/env.map did not provide TAS_CALLBACK_HOST;" \
+        "SDK will fall back to http://localhost:${FH_SERVER_PORT:-30812}. Mount /deploy/env.map or set FH_SERVER_ADDRESS/FH_SERVER_PORT."
+fi
+if [ -n "$FH_HTTP_AUTH_KEY" ] && [ -z "$FH_HTTP_AUTH_VALUE" ]; then
+    echo "WARN: FH_HTTP_AUTH_KEY=${FH_HTTP_AUTH_KEY} is set but FH_HTTP_AUTH_VALUE is empty;" \
+        "gateway requests will be rejected. Set FH_HTTP_AUTH_VALUE to a user registered in the platform."
+fi
+
 # 私有化部署：启动 CodeMeter 授权服务，运行加壳后的 JAR
 if [ -f /deploy/config_tool ]; then
     echo "Privatization mode: initializing CodeMeter..."

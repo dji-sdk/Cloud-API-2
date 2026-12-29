@@ -19,12 +19,14 @@ package com.dji.fh.feature.flightarea.model;
 import java.util.Map;
 
 /**
- * 更新飞行区域请求体。至少需要 name 或 content 之一。
+ * 更新飞行区域请求体。至少需要 name、status 或 content 之一。
  *
  * @param name    新名称（可选）
+ * @param status  新启用状态（可选）
  * @param content 新 GeoJSON 内容（可选）
  */
 public record UpdateFlightAreaRequest(
         String name,
+        FlightAreaStatus status,
         Map<String, Object> content
 ) {}

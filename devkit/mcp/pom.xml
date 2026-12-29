@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.4.1</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -29,6 +29,9 @@
 
     <properties>
         <java.version>17</java.version>
+        <!-- H-02：Boot 4 中 jackson-bom.version 指向 Jackson 3（tools.jackson），
+             Jackson 2 兼容层版本由 jackson-2-bom.version 控制，这里保持 2.21.10 基线 -->
+        <jackson-2-bom.version>2.21.10</jackson-2-bom.version>
     </properties>
 
     <dependencies>

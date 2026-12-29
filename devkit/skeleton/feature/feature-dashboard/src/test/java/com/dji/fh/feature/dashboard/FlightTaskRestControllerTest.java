@@ -37,6 +37,8 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -94,6 +96,32 @@ class FlightTaskRestControllerTest {
         assertThat(result.tasks()).singleElement()
                 .extracting(FlightTaskListItemDto::isBreakPointResume)
                 .isEqualTo(true);
+    }
+
+    /**
+     * 列表按平台挂起/解除挂起白名单下发操作能力（HYAPP-201219）：
+     * 执行中任务不得暴露挂起入口，否则用户点击后必然收到 219015。
+     */
+    @Test
+    void list_shouldDeriveSuspendAndResumeCapability_fromTaskStatus() {
+        stubQueryService.tasksToReturn = List.of(
+                listTask("u-created", "待执行", "SN001", "CREATED"),
+                listTask("u-preparing", "准备中", "SN001", "PREPARING"),
+                listTask("u-executing", "执行中", "SN001", "EXECUTING"),
+                listTask("u-paused", "飞行中暂停", "SN001", "PAUSED"),
+                listTask("u-suspended", "已挂起", "SN001", "SUSPENDED"));
+
+        FlightTaskPageDto result = controller.list("all", 1, 20);
+
+        assertThat(result.tasks())
+                .extracting(FlightTaskListItemDto::taskUuid,
+                        FlightTaskListItemDto::canSuspend, FlightTaskListItemDto::canResume)
+                .containsExactly(
+                        tuple("u-created", true, false),
+                        tuple("u-preparing", true, false),
+                        tuple("u-executing", false, false),
+                        tuple("u-paused", false, false),
+                        tuple("u-suspended", false, true));
     }
 
     @Test
@@ -297,6 +325,39 @@ class FlightTaskRestControllerTest {
 
         ResponseEntity<?> response = controller.create(dto);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * PaaS 创建协议仅接受 task_type 1（立即）/ 2（条件 = 定时）。
+     *
+     * <p>平台对其他取值直接返回 {@code 200101 param is invalid}（HYAPP-198438 引入的校验），
+     * BFF 必须在调用 SDK 前拦截并给出可理解的提示，不能把英文原文透给用户。
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 3, 4, 5, 6, 7})
+    @SuppressWarnings("unchecked")
+    void create_shouldReturnBadRequest_whenTaskTypeNotSupportedByPaas(int taskType) {
+        CreateFlightTaskDto dto = validCreateDto();
+        dto.setTaskType(taskType);
+
+        ResponseEntity<?> response = controller.create(dto);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Map<String, String> body = (Map<String, String>) response.getBody();
+        assertThat(body.get("message")).contains("立即任务").contains("定时任务");
+        assertThat(stubCommandService.lastAction).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2})
+    void create_shouldPassToCommandService_whenTaskTypeIsPaasSupported(int taskType) {
+        CreateFlightTaskDto dto = validCreateDto();
+        dto.setTaskType(taskType);
+
+        ResponseEntity<?> response = controller.create(dto);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(stubCommandService.lastAction).isEqualTo("create");
     }
 
     @Test
@@ -812,8 +873,12 @@ class FlightTaskRestControllerTest {
     }
 
     private static FlightTaskDto listTask(String taskUuid, String name, String sn) {
+        return listTask(taskUuid, name, sn, "CREATED");
+    }
+
+    private static FlightTaskDto listTask(String taskUuid, String name, String sn, String status) {
         return new FlightTaskDto(
-                taskUuid, name, sn, "CREATED", 2, "wl-001", 1700000000L, 1200.0, 0, false);
+                taskUuid, name, sn, status, 2, "wl-001", 1700000000L, 1200.0, 0, false);
     }
 
     /**
@@ -936,6 +1001,28 @@ class FlightTaskRestControllerTest {
                 .contains("SN001")
                 .contains("已排期巡检")
                 .contains("调整执行时间");
+        assertThat(stubCommandService.lastAction).isNull();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void create_shouldReturnBadRequestWithOccupancyMessage_whenImmediateTaskAndDeviceBusy() {
+        stubConflictService.conflictsToReturn = List.of(
+                new ConflictingTask("other-uuid", "正在执行的任务", 1700000000L, 1700003600L));
+
+        CreateFlightTaskDto dto = validCreateDto();
+        dto.setTaskType(TASK_TYPE_IMMEDIATE);
+        ResponseEntity<?> response = controller.create(dto);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Map<String, String> body = (Map<String, String>) response.getBody();
+        assertThat(body).isNotNull();
+        assertThat(body.get("message"))
+                .contains("SN001")
+                .contains("正在执行的任务")
+                .contains("进行中")
+                .contains("同一设备同时只能执行一个航线任务")
+                .doesNotContain("调整执行时间");
         assertThat(stubCommandService.lastAction).isNull();
     }
 

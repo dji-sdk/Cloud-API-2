@@ -19,6 +19,33 @@ import { getRuntimeConfig } from '@/utils/runtimeConfig'
 /** FH2 通知推送 WebSocket 路径（相对于 FH2 网关根） */
 const NOTIFICATION_WS_PATH = '/openapi/v0.9/notification/ws/v1/notifications'
 
+/** 带 scheme 的绝对地址（http://、https://、ws:// 等），此类值不需要按页面源解析 */
+const ABSOLUTE_URL_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//
+
+/**
+ * 把可能为同源相对路径的基地址解析成绝对地址。
+ *
+ * <p>容器部署允许把 FH2_ASSET_HOST / FH2_BASE_URL 写成同源相对路径（如 /fh2-assets、
+ * /fh2-gw），由浏览器按当前页面 origin 解析。这样同一份 config.js 在 HTTP 与 HTTPS
+ * 两个入口下都指向「自己这个源」：既不会被 mixed content 拦截，也不会因跨源触发
+ * FH2 缺失 CORS 头的问题（HTTP/HTTPS 双入口共存的关键）。
+ *
+ * @param raw 配置值：绝对地址（http://host:port）或同源相对路径（/fh2-gw）
+ * @return 绝对地址；空值或非浏览器环境（无 window.location）时原样返回
+ */
+function resolveBaseUrl(raw: string): string {
+  if (!raw || ABSOLUTE_URL_PATTERN.test(raw)) {
+    return raw
+  }
+
+  const origin = typeof window === 'undefined' ? '' : (window.location?.origin ?? '')
+  if (!origin) {
+    return raw
+  }
+
+  return new URL(raw, origin).toString().replace(/\/+$/, '')
+}
+
 /**
  * 把 HTTP(S) 基地址转换为同源的 WebSocket 地址。
  *
@@ -97,8 +124,10 @@ export function useFH2Config(): FH2ConfigResult {
 
   // assetHost 与 baseUrl 默认直连 FH2，可分别用 FH2_ASSET_HOST / FH2_BASE_URL 覆盖为
   // 同源反代前缀（骨架 nginx 反代），使浏览器只与自身源通信，规避 FH2 无 CORS 头的跨域拦截。
-  const address = getRuntimeConfig('FH2_ASSET_HOST') || rawAddress
-  const baseUrl = getRuntimeConfig('FH2_BASE_URL') || `${rawAddress}:${port}`
+  // 同源前缀允许写成相对路径（/fh2-assets、/fh2-gw），由 resolveBaseUrl 按页面 origin 解析，
+  // 让 HTTP 与 HTTPS 两个入口共用同一份 config.js。
+  const address = resolveBaseUrl(getRuntimeConfig('FH2_ASSET_HOST')) || rawAddress
+  const baseUrl = resolveBaseUrl(getRuntimeConfig('FH2_BASE_URL')) || `${rawAddress}:${port}`
 
   // wss 默认从 baseUrl 推导（协议随 https 切 wss、保留同源反代前缀），
   // 可用 FH2_WSS_URL 覆盖为任意地址。

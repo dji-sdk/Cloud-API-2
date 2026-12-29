@@ -379,11 +379,14 @@ public class StdioTransport implements CommandLineRunner, ClientBridge {
                     if (responded.compareAndSet(false, true)) {
                         writeMessage(response);
                     }
-                } catch (Exception e) {
-                    log.error("Tool execution error: {}", e.getMessage(), e);
+                } catch (Throwable t) {
+                    // 工具实现可能抛出 Error（如 SDK 原生库与 JAR 版本不匹配导致的 NoSuchMethodError）。
+                    // 只捕获 Exception 时任务线程会静默退出，响应永远不会写回，客户端只能等到工具超时。
+                    log.error("Tool execution failed: id={}, type={}, message={}",
+                            id, t.getClass().getName(), t.getMessage(), t);
                     if (responded.compareAndSet(false, true)) {
                         writeMessage(createErrorResponse(id, JSON_RPC_INTERNAL_ERROR,
-                                "Tool execution error: " + e.getMessage()));
+                                "Tool execution error: " + describeThrowable(t)));
                     }
                 } finally {
                     ClientBridgeHolder.clear();
@@ -599,9 +602,22 @@ public class StdioTransport implements CommandLineRunner, ClientBridge {
                 out.println(json);
                 out.flush();
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             log.error("Failed to write message: {}", e.getMessage(), e);
         }
+    }
+
+    /**
+     * 提取 Throwable 的可读描述；Error 的 message 可能为空，此时退回类型名。
+     *
+     * @param t 异常或错误
+     * @return 可读描述
+     */
+    private static String describeThrowable(Throwable t) {
+        String message = t.getMessage();
+        return message == null || message.isBlank()
+                ? t.getClass().getSimpleName()
+                : t.getClass().getSimpleName() + ": " + message;
     }
 
     private Map<String, Object> createSuccessResponse(Object id, Map<String, Object> result) {

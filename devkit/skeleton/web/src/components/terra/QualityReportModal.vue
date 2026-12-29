@@ -18,6 +18,7 @@
 import { ref, watch } from 'vue'
 import type { QualityReport } from '@/types/terra'
 import { fetchQualityReport } from '@/api/terra'
+import { buildTerraMediaUrl } from '@/utils/terraMediaUrl'
 
 const props = defineProps<{
   visible: boolean
@@ -64,7 +65,7 @@ watch(() => props.visible, async (val) => {
             <div class="report-icon">&#x1F4CB;</div>
             <p class="report-hint">质量报告已生成，点击下方链接查看详细评分和指标</p>
             <a
-              :href="report.qualityReportUrl"
+              :href="buildTerraMediaUrl(report.qualityReportUrl)"
               target="_blank"
               class="download-link"
             >

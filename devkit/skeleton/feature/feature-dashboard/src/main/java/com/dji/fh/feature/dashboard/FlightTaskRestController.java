@@ -30,6 +30,7 @@ import com.dji.fh.feature.dashboard.spi.FlightTaskQueryService.FlightTaskDetailD
 import com.dji.fh.feature.dashboard.spi.FlightTaskQueryService.FlightTaskDto;
 import com.dji.fh.feature.dashboard.spi.FlightTaskQueryService.FlightTaskPage;
 import com.dji.fh.feature.dashboard.spi.FlightTaskQueryService.FlightTaskWindow;
+import com.dji.fh.feature.dashboard.spi.FlightTaskSuspendRules;
 import com.dji.fh.kernel.spi.auth.RequireAuthenticated;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -85,6 +86,15 @@ public class FlightTaskRestController {
     /** 立即任务类型标识：平台侧下发即执行，无编辑语义 */
     private static final int TASK_TYPE_IMMEDIATE = 1;
 
+    /**
+     * PaaS 创建协议允许的定时任务类型。
+     *
+     * <p>PaaS 的 {@code task_type} 与 SaaS 内部枚举语义不同：1=立即任务，2=条件任务
+     * （平台落库为单次定时任务，可带时间窗口）。平台对其他取值直接返回
+     * {@code 200101 param is invalid}（{@code isValidPaasTaskType}，HYAPP-198438）。
+     */
+    private static final int TASK_TYPE_PAAS_TIMED = 2;
+
     /** 试飞任务类型标识：平台侧显式禁止编辑 */
     private static final int TASK_TYPE_TEST_FLIGHT = 7;
 
@@ -122,11 +132,11 @@ public class FlightTaskRestController {
      * 定时任务且时间窗互相重叠时，这些任务均被标记。冲突判定复用建单闸门的
      * {@link FlightTaskConflicts} 语义，前端不做任何计算。
      *
-     * @param status   状态过滤（CREATED / PREPARING / QUEUED / EXECUTING / PAUSED / SUCCESS / FAILED / CANCELLED），
+     * @param status   状态过滤（CREATED / PREPARING / QUEUED / EXECUTING / PAUSED / SUSPENDED / SUCCESS / FAILED / CANCELLED），
      *                 "all" 或不传表示全部
      * @param page     页码（1-indexed），默认 1
      * @param pageSize 每页条数，默认 20
-     * @return 分页结果，条目携带 isConflicted 标识
+     * @return 分页结果，条目携带 isConflicted 标识与 canSuspend / canResume 操作能力
      */
     @GetMapping
     public FlightTaskPageDto list(
@@ -198,6 +208,25 @@ public class FlightTaskRestController {
     }
 
     /**
+     * 校验创建请求的 {@code task_type} 是否在 PaaS 协议允许范围内。
+     *
+     * <p>平台只接受 1（立即）/ 2（条件任务 = 定时），其他取值会在平台侧被拒绝并返回
+     * 英文原文 {@code 200101 param is invalid}。这里提前拦截，给出可理解的提示，
+     * 避免用户看到英文错误且白白触发一次下发。
+     *
+     * @param taskType 请求中的任务类型
+     * @return 不合法时返回 400 响应；合法时返回 null
+     */
+    private ResponseEntity<Map<String, String>> validatePaasTaskType(int taskType) {
+        if (taskType == TASK_TYPE_IMMEDIATE || taskType == TASK_TYPE_PAAS_TIMED) {
+            return null;
+        }
+        LOG.info("拒绝不支持的 task_type: {}", taskType);
+        return badRequest("PaaS 协议仅支持立即任务(task_type=1)和定时任务(task_type=2)，"
+                + "不支持 task_type=" + taskType);
+    }
+
+    /**
      * 将查询 SPI 的任务条目转换为带冲突标识的列表条目。
      *
      * @param task         查询 SPI 返回的任务条目
@@ -208,7 +237,9 @@ public class FlightTaskRestController {
         return new FlightTaskListItemDto(
                 task.taskUuid(), task.name(), task.sn(), task.status(), task.taskType(),
                 task.waylineUuid(), task.createdAt(), task.distanceMeters(),
-                task.minBatteryCapacity(), isConflicted, task.isBreakPointResume());
+                task.minBatteryCapacity(), isConflicted, task.isBreakPointResume(),
+                FlightTaskSuspendRules.canSuspend(task.status()),
+                FlightTaskSuspendRules.canResume(task.status()));
     }
 
     /**
@@ -228,6 +259,11 @@ public class FlightTaskRestController {
         }
         if (dto.getWaylineUuid() == null || dto.getWaylineUuid().isBlank()) {
             return badRequest("航线 UUID 不能为空");
+        }
+
+        ResponseEntity<?> taskTypeError = validatePaasTaskType(dto.getTaskType());
+        if (taskTypeError != null) {
+            return taskTypeError;
         }
 
         ResponseEntity<?> conflictError = validateNoTimeConflict(dto, "");
@@ -364,7 +400,11 @@ public class FlightTaskRestController {
     }
 
     /**
-     * 暂停执行中的任务。
+     * 挂起尚未执行的任务（下发平台状态 6）。
+     *
+     * <p>路径沿用 {@code /pause} 以保持接口兼容，但语义是「挂起」而非飞行中暂停：
+     * 平台只允许挂起待执行 / 准备中的任务，执行中的任务会被拒绝（219015，HYAPP-201219）。
+     * 列表接口的 {@code canSuspend} 标记与该约束一致。
      *
      * @param uuid 任务 UUID
      * @return 操作结果
@@ -375,7 +415,7 @@ public class FlightTaskRestController {
     }
 
     /**
-     * 恢复已暂停的任务。
+     * 解除挂起（下发平台状态 0），仅对已挂起（SUSPENDED）的任务有效。
      *
      * @param uuid 任务 UUID
      * @return 操作结果
@@ -514,9 +554,10 @@ public class FlightTaskRestController {
     }
 
     /**
-     * 校验候选任务是否与同设备已有任务存在执行时间冲突。
+     * 校验候选任务是否与同设备已有任务冲突。
      *
-     * <p>冲突判定语义见 {@link FlightTaskConflicts}（同设备 + 半开区间重叠 + 状态/类型过滤）。
+     * <p>定时任务按执行时间窗重叠判定；立即任务（{@code task_type=1}）没有时间窗，
+     * 按「设备当前是否已有进行中的任务」判定。两者语义均见 {@link FlightTaskConflicts}。
      * 查询失败时采用 fail-open：记录告警并放行，避免查询侧故障反而阻断正常建单。
      *
      * @param dto            创建/编辑请求体
@@ -536,15 +577,43 @@ public class FlightTaskRestController {
         try {
             conflicts = conflictService.findConflicts(candidate);
         } catch (Exception e) {
-            LOG.warn("任务时间冲突校验失败，放行本次请求: sn={}, error={}", dto.getSn(), e.getMessage(), e);
+            LOG.warn("任务冲突校验失败，放行本次请求: sn={}, error={}", dto.getSn(), e.getMessage(), e);
             return null;
         }
 
         if (conflicts.isEmpty()) {
             return null;
         }
-        LOG.info("任务时间冲突拦截: sn={}, name={}, 冲突数={}", dto.getSn(), dto.getName(), conflicts.size());
-        return badRequest(buildConflictMessage(dto, conflicts));
+        LOG.info("任务冲突拦截: sn={}, name={}, taskType={}, 冲突数={}",
+                dto.getSn(), dto.getName(), dto.getTaskType(), conflicts.size());
+
+        String message = dto.getTaskType() == TASK_TYPE_IMMEDIATE
+                ? buildImmediateOccupancyMessage(dto, conflicts)
+                : buildConflictMessage(dto, conflicts);
+        return badRequest(message);
+    }
+
+    /**
+     * 组装立即任务的设备占用提示。
+     *
+     * <p>立即任务没有执行时间窗，冲突任务的时间字段可能是 0 或无意义，
+     * 因此只展示任务名称，不展示「开始 - 结束」，并明确告知用户可先取消/等待。
+     *
+     * @param dto       被拦截的立即任务
+     * @param conflicts 占用设备的已有任务列表
+     * @return 设备占用提示文案
+     */
+    private String buildImmediateOccupancyMessage(CreateFlightTaskDto dto, List<ConflictingTask> conflicts) {
+        String details = conflicts.stream()
+                .limit(MAX_LISTED_CONFLICTS)
+                .map(task -> task.name() != null && !task.name().isBlank() ? task.name() : "未命名任务")
+                .collect(Collectors.joining("、"));
+        String omitted = conflicts.size() > MAX_LISTED_CONFLICTS
+                ? "，另有 " + (conflicts.size() - MAX_LISTED_CONFLICTS) + " 个任务"
+                : "";
+        String deviceLabel = dto.getSn() != null ? dto.getSn() : "";
+        return "该设备（" + deviceLabel + "）当前已有进行中的任务：" + details + omitted
+                + "。同一设备同时只能执行一个航线任务，请等待其结束或先取消后再创建立即任务。";
     }
 
     /**

@@ -27,8 +27,9 @@
          │    fh_control_acquire(drone_sn) ──(硬依赖)──> fh_drc_connect(drone_sn)
          │    └─ 释放时顺序相反：fh_drc_disconnect(drone_sn) ──(硬依赖)──> fh_control_release(drone_sn)
          │
-         ├─ 飞行动作？（L2，需 confirm，确认后自动补做抢控+连DRC，即"自愈型"）
+         ├─ 飞行动作？（L2，需 confirm；flyto/poi/stick_move 确认后自动补做抢控+连DRC）
          │    起飞：       fh_takeoff(drone_sn, dock_sn, target_height, confirm=true)
+         │                 ⚠️ 机场托管起飞走 HTTP 管理通道，不抢控、不建 DRC（见常见误区）
          │    飞向坐标：   fh_flyto(action=start, latitude, longitude, height, confirm=true)
          │                 → fh_flyto(action=progress) 查进度（只读，无需confirm）
          │                 → fh_flyto(action=update/stop, confirm=true) 更新目标/停止
@@ -38,7 +39,7 @@
          │    摇杆微调：   fh_stick_move(drone_sn, direction, duration_ms, confirm=true)
          │                 ⚠️ 调用会阻塞约 duration_ms，不是立即返回
          │
-         ├─ 返航？（L2，需 confirm，只需控制权，不需要 DRC）
+         ├─ 返航？（L2，需 confirm，机场托管返航不抢控、不需要 DRC）
          │    fh_return_home(action=start, confirm=true)
          │    fh_return_home(action=cancel, confirm=true) 取消返航
          │
@@ -56,9 +57,10 @@
 
 ## Common Mistakes
 
-- ❌ 以为调用 `fh_takeoff`/`fh_flyto`/`fh_poi`/`fh_stick_move` 前必须手动先调 `fh_control_acquire` + `fh_drc_connect` "预热" → 这 4 个工具在人工确认**之后**会自动调用内部 `ensureDrcLink()`，静默补做抢控+连DRC；不需要、也不建议替用户预先调用这两个工具去"预热"链路，徒增一次无意义的 API 调用
+- ❌ 以为调用 `fh_flyto`/`fh_poi`/`fh_stick_move` 前必须手动先调 `fh_control_acquire` + `fh_drc_connect` "预热" → 这些 DRC 飞行工具在人工确认**之后**会自动调用内部 `ensureDrcLink()`，静默补做抢控+连DRC；不需要、也不建议替用户预先调用这两个工具去"预热"链路，徒增一次无意义的 API 调用
+- ❌ 以为 `fh_takeoff` 也会自动抢控+连 DRC → **不会**。机场托管的飞行器起飞走 HTTP 管理通道，抢控/DRC 只针对手飞（Pilot/O4）接入；`fh_takeoff` 不再调用 `ensureDrcLink()`，否则会在机场设备上触发 `flight_authority_grab` 无应答（平台 8 秒超时返回 212018），起飞指令永远下发不出去（HYAPP-226000）
 - ❌ 以为 `fh_drc_disconnect` 之后随便调一个飞行工具就会自动把链路重新连上 → **自愈只对"从未建立过链路"生效**。用户显式调用 `fh_drc_disconnect` 后，session 会为该校 SN 打上"显式断开"标记，此后 `fh_takeoff`/`fh_flyto`/`fh_poi`/`fh_stick_move` 一律返回错误（"DRC link to ... was explicitly disconnected"）且**不会抢控、不会建链**；必须由用户显式调 `fh_drc_connect` 恢复，建链成功后标记自动解除。干跑（`dry_run=true`）不触发任何抢控/连链动作
-- ❌ 以为 `fh_return_home` 也需要先 `fh_drc_connect` → 不需要，`fh_return_home` 走的是管理通道（`ensureControlAuthority`），只需要飞控权，和 DRC 链路完全无关
+- ❌ 以为 `fh_return_home` 也需要先 `fh_drc_connect` 或先 `fh_control_acquire` → 都不需要，机场托管返航走 HTTP 管理通道，不抢控、和 DRC 链路完全无关
 - ❌ 以为 `fh_control_release`/`fh_drc_disconnect` 可以任意顺序调用 → 代码里硬性要求先 `fh_drc_disconnect` 再 `fh_control_release`，顺序反了会报错"DRC link still active, call fh_drc_disconnect first"
 - ❌ 以为 `fh_drc_connect` 会自己处理抢控 → 不会，`fh_drc_connect` 对飞控权是**硬校验**（`requireControlAuthority`），没有就直接报错"call fh_control_acquire first"，不像 takeoff/flyto 那样自动补救
 - ❌ 以为 `mode=hover` 和 `mode=hover_hold` 是一回事 → **完全不同**：`hover` 是 `drcEmergencyStop`（空中停桨，飞机自由坠落），`hover_hold` 是 `drcSetDroneHover(duration)`（续期悬停保活定时器，飞机保持悬停）。把"保持悬停"误写成 `mode=hover` 会直接导致坠机

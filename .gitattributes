@@ -56,3 +56,4 @@ Makefile text eol=lf
 *.tar binary
 *.kmz binary
 *.kml binary
+devkit/libs/*/flight-hub-sdk-3.4.0.jar filter=lfs diff=lfs merge=lfs -text

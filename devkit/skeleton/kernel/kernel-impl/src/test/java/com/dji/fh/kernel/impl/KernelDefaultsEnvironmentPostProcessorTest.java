@@ -17,10 +17,14 @@
 package com.dji.fh.kernel.impl;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.support.SpringFactoriesLoader;
 import org.springframework.mock.env.MockEnvironment;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -53,6 +57,15 @@ class KernelDefaultsEnvironmentPostProcessorTest {
 
         // 集成商 显式值优先于 addLast 注入的缺省
         assertThat(env.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
+    }
+
+    @Test
+    void springFactories_shouldRegisterProcessor() {
+        List<String> factoryNames = SpringFactoriesLoader.loadFactoryNames(
+                EnvironmentPostProcessor.class, getClass().getClassLoader());
+
+        assertThat(factoryNames)
+                .contains(KernelDefaultsEnvironmentPostProcessor.class.getName());
     }
 
     @Test

@@ -3,29 +3,34 @@
 本目录存放 DJI Cloud API 2 SDK 的私有 JAR。SDK **不在 Maven Central**，
 需在开发机手动安装到本地仓库后构建（见下方命令）。
 
-**SDK 按 CPU 架构分为两个独立的包**（amd64 / arm64），每个包只内含自己那一份
-JNI 原生库，且两者 Maven 坐标完全相同（`com.dji.flighthubsdk:flight-hub-sdk:3.3.7`）。
-因此**打包镜像时必须显式指定用哪个包**，见「按架构选择 SDK 包」。
+**当前同目录并存两个 SDK 版本**（均按 CPU 架构分 amd64 / arm64 两份，各含对应 native）：
+
+- **3.4.0**：`skeleton/` 使用 —— 修复私有化 SRS 平台直播拉流（`url_type=srs` 识别 + `srs+whep→WebRTC`），详见文末 2026-12-07 记录。
+- **3.3.7**：`mcp/` 暂继续使用 —— 3.4.0 **移除了** `DeployModule` / `AircraftVisualScout*` / `EphemerisDownloadState` 等类，mcp 的 `fh_deploy_subscribe` 依赖这些 API，迁移到 3.4.0 需单独排期。
+
+同一版本两种架构的 Maven 坐标相同；不同模块选用不同版本/架构时**不要混用坐标**。详见「按架构选择 SDK 包」。
 
 ## 文件清单
 
 | 文件 | 版本 | 架构 | 内置主库 | SHA256 |
 |------|------|------|----------|--------|
-| `amd64/flight-hub-sdk-3.3.7.jar` | 3.3.7 | linux/amd64 | `lib/linux-x86_64/libflighthubsdk_jni.so`（51,016,344 B） | `44900f6a7fca585d87954d718915c80758d723edf6fed17ef9314631d05dea95` |
-| `arm64/flight-hub-sdk-3.3.7.jar` | 3.3.7 | linux/arm64 | `lib/linux-aarch64/libflighthubsdk_jni.so`（48,360,800 B） | `a2aedf159f9312029f2f82fcf4b18c27afd3a8eb52c2da7762a3cbefcd11066a` |
+| `amd64/flight-hub-sdk-3.4.0.jar` | 3.4.0 (skeleton) | linux/amd64 | `lib/linux-x86_64/libflighthubsdk_jni.so`（53,564,784 B） | `fbd73d3d0b33b6043f776b5fe5d5a4be144d1b9d12dd785d53737b28aecdddb5` |
+| `arm64/flight-hub-sdk-3.4.0.jar` | 3.4.0 (skeleton) | linux/arm64 | `lib/linux-aarch64/libflighthubsdk_jni.so`（48,536,240 B） | `e260efab5ebf63a6ecd34fd0b9352672827432d6db4e845cc4a4d40b883ad3c9` |
+| `amd64/flight-hub-sdk-3.3.7.jar` | 3.3.7 (mcp) | linux/amd64 | `lib/linux-x86_64/libflighthubsdk_jni.so`（51,016,344 B） | `44900f6a7fca585d87954d718915c80758d723edf6fed17ef9314631d05dea95` |
+| `arm64/flight-hub-sdk-3.3.7.jar` | 3.3.7 (mcp) | linux/arm64 | `lib/linux-aarch64/libflighthubsdk_jni.so`（48,360,800 B） | `a2aedf159f9312029f2f82fcf4b18c27afd3a8eb52c2da7762a3cbefcd11066a` |
 
 > **SHA256 核验**：获取/拷贝 JAR 后应校验一致性，防止中间人替换或拷贝链路污染：
 > ```bash
-> shasum -a 256 libs/amd64/flight-hub-sdk-3.3.7.jar
-> shasum -a 256 libs/arm64/flight-hub-sdk-3.3.7.jar
+> shasum -a 256 libs/amd64/flight-hub-sdk-3.4.0.jar
+> shasum -a 256 libs/arm64/flight-hub-sdk-3.4.0.jar
 > # 应输出与上表一致的哈希
 > ```
 
 ## 来源说明
 
 - 渠道：DJI Cloud API 2 官方 SDK 发布包，同一版本号的两份独立构建：
-  - `libs/amd64/` ← `flight_hub_sdk_v3.3.7_20261010`（x86_64 主库完整）
-  - `libs/arm64/` ← `flight_hub_sdk_v3.3.7_20261013`（aarch64 主库完整，**无 x86_64 主库**）
+  - `libs/amd64/` ← `flight_hub_sdk_v3.4.0_20261102_linux-x86_64`（x86_64 主库完整）
+  - `libs/arm64/` ← `flight_hub_sdk_v3.4.0_20261102_linux-aarch64`（aarch64 主库完整，**无完整 x86_64 主库**）
 - 平台：内置 JNI native 库，运行时 `JniLibraryLoader` 按 `os.arch` 查表加载 `/lib/linux-<arch>/`，
   **找不到时不回退**；macOS/Windows 使用 mock 模式，不加载 native。
 - 两个包除原生库与少量 SDK 内部 API 外，Java 侧基本一致；已知的 API 差异见
@@ -37,7 +42,7 @@ JNI 原生库，且两者 Maven 坐标完全相同（`com.dji.flighthubsdk:fligh
 
 ```dockerfile
 ARG SDK_ARCH
-COPY libs/${SDK_ARCH}/flight-hub-sdk-3.3.7.jar /tmp/flight-hub-sdk-3.3.7.jar
+COPY libs/${SDK_ARCH}/flight-hub-sdk-3.4.0.jar /tmp/flight-hub-sdk-3.4.0.jar
 ```
 
 | 场景 | 传参 |
@@ -60,24 +65,25 @@ COPY libs/${SDK_ARCH}/flight-hub-sdk-3.3.7.jar /tmp/flight-hub-sdk-3.3.7.jar
 ```bash
 # x86_64 开发机 / 需要跑 amd64 原生库
 mvn install:install-file \
-  -Dfile=libs/amd64/flight-hub-sdk-3.3.7.jar \
+  -Dfile=libs/amd64/flight-hub-sdk-3.4.0.jar \
   -DgroupId=com.dji.flighthubsdk \
   -DartifactId=flight-hub-sdk \
-  -Dversion=3.3.7 \
+  -Dversion=3.4.0 \
   -Dpackaging=jar \
   --settings config/settings.xml
 
 # arm64 开发机（如 Apple Silicon / 鲲鹏 / 飞腾）
 mvn install:install-file \
-  -Dfile=libs/arm64/flight-hub-sdk-3.3.7.jar \
+  -Dfile=libs/arm64/flight-hub-sdk-3.4.0.jar \
   -DgroupId=com.dji.flighthubsdk \
   -DartifactId=flight-hub-sdk \
-  -Dversion=3.3.7 \
+  -Dversion=3.4.0 \
   -Dpackaging=jar \
   --settings config/settings.xml
 ```
 
-两个包坐标相同，`~/.m2` 里只能存在一个；切换架构时重跑上面对应的一条即可覆盖。
+不同版本坐标不同（`3.3.7` / `3.4.0`）可在 `~/.m2` 共存；同一版本切换架构时重跑对应一条覆盖即可。
+`skeleton/` 构建需装 **3.4.0**，`mcp/` 构建需装 **3.3.7**（详见文件清单）。
 
 ## 版本一致性提醒（LKG-05 / SUP-03）
 
@@ -107,11 +113,13 @@ SDK 无法初始化；同一探针在 linux/arm64 下加载成功。SDK 团队�
 `20261010` 构建，两份包分别按架构归档到 `libs/amd64/`、`libs/arm64/`。
 **部署哪个架构的镜像，就用哪个架构的包构建，不要混用。**
 
+**2026-12-07 升级到 3.4.0（修复私有化 SRS 直播拉流）**：`libs/{amd64,arm64}` 升级到 `3.4.0`（`flight_hub_sdk_v3.4.0_20261102_linux-x86_64` / `..._linux-aarch64`）。核心修复：平台 SRS 直播返回 `url_type=srs`，3.3.7 的 `LiveModuleImpl::getChannelProviderType` 不识别 `srs` → 返回 `UNKNOWN` → `RtcChannelManager::AddChannel` 无分支 → `channel is null` → `ERROR_INVALID_PARAM`；3.4.0 新增 `srs + whep → WebRTC` 映射，直播可正常拉流。另需私有化部署将 `verify_ssl=false` 或配置 `ssl_ca_path`（自签证书）。注意：3.4.0 native 依赖显著增大（含 OpenCV/GDAL/ICU 等，amd64 解压后约 328MB），JAR 体积由 ~36MB 增至 ~145MB（arm64 约 106MB）；`aarch64` 原生库完整（`libflighthubsdk_jni.so` 48,536,240 B）。
+
 ## 已知风险 / 已知问题（安全审计留档，2026-09-28）
 
 以下问题源于厂商私有 SDK JAR 内嵌的二进制/元数据，无法从本仓库层面修复，仅作留档记录：
 
-1. **Linux 原生库 OpenSSL 版本 EOL**：当前 `flight-hub-sdk-3.3.7.jar` 的 Linux x86_64 native 库（`libflighthubsdk_jni.so` 等）内嵌 OpenSSL 1.1.1（已终止维护）。已用 `strings` 核验，原生库仍报告 `OpenSSL 1.1.1f`，因此**不能靠升级 SDK 版本解决**，只能等待厂商下一次重新编译原生库时切换到受支持的 OpenSSL 版本。`skeleton/docker/Dockerfile` 中的 `focal-updates` 源安装 `libssl1.1` 步骤是运行时必需依赖，不应移除。
+1. **Linux 原生库 OpenSSL 版本 EOL**：当前 `flight-hub-sdk-3.4.0.jar`（及 3.3.7）的 Linux x86_64 native 库（`libflighthubsdk_jni.so` 等）内嵌 OpenSSL 1.1.1（已终止维护）。已用 `strings` 核验，3.4.0 原生库仍报告 `OpenSSL 1.1.1f`，因此**不能靠升级 SDK 版本解决**，只能等待厂商下一次重新编译原生库时切换到受支持的 OpenSSL 版本。`skeleton/docker/Dockerfile` 中的 `focal-updates` 源安装 `libssl1.1` 步骤是运行时必需依赖，不应移除。
 2. **Native 二进制内嵌调试路径**：厂商二进制中检测到内嵌的构建期调试路径字符串（如 `/build/vendor/...`），属于厂商编译产物特征，无法从本仓库清除。
 3. **`@vitest/mocker` 依赖 CVE（中危）**：已于 2026-09-29 回移开源仓第四轮整改（fix/backport-opensource-round45）——`skeleton/web` 升级 vitest 至 5.0.x 并适配 v5 mock 行为（constructor mock 改 function 表达式、URL stub 改 spyOn），`npm audit` 0 漏洞、225 个前端测试全部通过、vue-tsc 通过。
 

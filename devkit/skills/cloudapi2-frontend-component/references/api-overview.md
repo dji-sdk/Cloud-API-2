@@ -82,7 +82,7 @@ var auth = {
 
 `UranusDeviceManagerApp` 也用同一套 `auth` 对象（字段名为 `auth`，结构与 `AuthConfig` 一致）；调用方需在 `init` 之前把 token 写入 `localStorage`，让 `auth.headers` 闭包能读到。
 
-**驾驶舱（`FH2.loadCockpit`）鉴权**：调用方把 `auth` 传给 `FH2.initNotifyCenter(wssUrl, auth)` 与 `FH2.loadMap(serverUrl, auth)`，FH2 内部缓存为 `_defaultAuth`，自动透传给驾驶舱、`project-app`、packages request 单例 —— 所有 HTTP / WebSocket 请求自动带鉴权头。详见 `cockpit.md` 五。
+**驾驶舱（`FH2.loadCockpit`）鉴权**：调用方把 `auth` 传给 `FH2.initNotifyCenter(wssUrl, auth)` 与 `FH2.loadMap(serverUrl, auth)`，FH2 内部缓存为 `_defaultAuth`，自动透传给驾驶舱、`project-app`、packages request 单例 —— 所有 HTTP / WebSocket 请求自动带鉴权头。详见 `cockpit.md` 引言「PaaS 鉴权说明」与第七节。
 
 ## 四、销毁方法对照
 

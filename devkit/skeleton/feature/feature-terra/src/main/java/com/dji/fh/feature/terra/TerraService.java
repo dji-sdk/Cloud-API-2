@@ -27,6 +27,7 @@ import com.dji.fh.feature.terra.dto.QualityReportDto;
 import com.dji.fh.feature.terra.dto.ReconstructionTaskDto;
 import com.dji.fh.feature.terra.dto.SfmResultDto;
 import com.dji.fh.feature.terra.dto.TaskStatusDto;
+import com.dji.fh.feature.terra.dto.ImageryCoverageDto;
 import com.dji.fh.feature.terra.dto.TileStorageInfo;
 
 import java.util.List;
@@ -76,6 +77,52 @@ public interface TerraService {
      * @return 存储基础 URL 和文件前缀
      */
     TileStorageInfo getTileStorageInfo(long fileId);
+
+    /**
+     * 解析瓦片对象的可读取地址（供瓦片代理端点回源使用）.
+     *
+     * <p>默认实现按 {@link #getTileStorageInfo(long)} 直接拼接对象地址（不带签名，适用于 Mock 或
+     * 存储可匿名读取的环境）。SDK 实现会覆盖本方法，向平台网关换取带签名的读取地址。
+     *
+     * @param fileId  文件 ID
+     * @param subPath 相对于文件前缀的瓦片路径，如 {@code tileset.json}、{@code BlockR/tileset.json}
+     * @return 可直接 GET 的对象地址
+     * @throws java.io.IOException 向网关换取读取地址失败
+     * @throws InterruptedException 换取过程被中断
+     */
+    default String resolveTileReadUrl(final long fileId, final String subPath)
+            throws java.io.IOException, InterruptedException {
+        return resolveTileReadUrl(getTileStorageInfo(fileId), subPath);
+    }
+
+    /**
+     * 基于已获取的瓦片存储信息解析可读取地址（供瓦片代理端点回源使用）.
+     *
+     * <p>调用方先取 {@link #getTileStorageInfo(long)} 再调用本方法，可在校验上游地址主机时
+     * 复用同一份存储信息，避免重复查询 SDK。默认实现直接拼接对象地址。
+     *
+     * @param info    瓦片存储信息
+     * @param subPath 相对于文件前缀的瓦片路径，如 {@code tileset.json}、{@code BlockR/tileset.json}
+     * @return 可直接 GET 的对象地址
+     * @throws java.io.IOException 向网关换取读取地址失败
+     * @throws InterruptedException 换取过程被中断
+     */
+    default String resolveTileReadUrl(final TileStorageInfo info, final String subPath)
+            throws java.io.IOException, InterruptedException {
+        return info.storageBaseUrl() + info.filePrefix() + subPath;
+    }
+
+    /**
+     * 查询二维正射影像的瓦片金字塔覆盖范围（供前端以 XYZ 影像图层加载）.
+     *
+     * <p>默认返回 empty（Mock 或不支持的实现）。
+     *
+     * @param fileId 文件 ID
+     * @return 覆盖范围；没有瓦片清单时为 empty
+     */
+    default java.util.Optional<ImageryCoverageDto> getImageryCoverage(final long fileId) {
+        return java.util.Optional.empty();
+    }
 
     /**
      * 删除单个模型文件.

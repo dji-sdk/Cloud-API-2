@@ -19,6 +19,6 @@ last_updated: 2026-08-05
 
 ## 前置条件
 
-- 已获取 DJI Cloud API 2 SDK JAR（`libs/amd64/` 或 `libs/arm64/` 下的 `flight-hub-sdk-3.3.7.jar`，按 CPU 架构选包）
+- 已获取 DJI Cloud API 2 SDK JAR（`libs/amd64/` 或 `libs/arm64/` 下的 `flight-hub-sdk-3.4.0.jar`，按 CPU 架构选包）
 - 已获取平台访问凭证（server address + access token）
 - Java 17+ 运行环境

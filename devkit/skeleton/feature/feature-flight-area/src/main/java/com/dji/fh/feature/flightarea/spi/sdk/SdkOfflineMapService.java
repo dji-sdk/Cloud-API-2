@@ -19,13 +19,11 @@ package com.dji.fh.feature.flightarea.spi.sdk;
 import com.dji.fh.feature.flightarea.model.OfflineMapModelInfo;
 import com.dji.fh.feature.flightarea.model.OfflineMapUpdateStatus;
 import com.dji.fh.feature.flightarea.service.OfflineMapService;
-import com.dji.flighthubsdk.FlightHubSDK;
 import com.dji.flighthubsdk.bean.GetOfflineMapsModelInfoResults;
 import com.dji.flighthubsdk.bean.SetOfflineMapsParams;
 import com.dji.flighthubsdk.bean.ModelItemInfoData;
 import com.dji.flighthubsdk.bean.UpdateOfflineMapsParams;
 import com.dji.flighthubsdk.core.SafetyServiceModule;
-import com.dji.flighthubsdk.core.Workspace;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -94,7 +92,7 @@ public class SdkOfflineMapService extends OfflineMapService {
     @Override
     public OfflineMapModelInfo getModelInfo() {
         try {
-            SafetyServiceModule ssm = requireSafetyModule();
+            SafetyServiceModule ssm = SdkBridge.requireSafetyModule();
             CompletableFuture<GetOfflineMapsModelInfoResults> future = new CompletableFuture<>();
 
             ssm.getOfflineMapsModelInfo((error, result) -> {
@@ -124,7 +122,7 @@ public class SdkOfflineMapService extends OfflineMapService {
     @Override
     public void setEnabled(boolean enabled) {
         try {
-            SafetyServiceModule ssm = requireSafetyModule();
+            SafetyServiceModule ssm = SdkBridge.requireSafetyModule();
             SetOfflineMapsParams params = new SetOfflineMapsParams();
             params.setOfflineMapEnable(enabled);
 
@@ -167,7 +165,7 @@ public class SdkOfflineMapService extends OfflineMapService {
         failureReason.set("");
 
         try {
-            SafetyServiceModule ssm = requireSafetyModule();
+            SafetyServiceModule ssm = SdkBridge.requireSafetyModule();
 
             GetOfflineMapsModelInfoResults currentInfo = queryModelInfo(ssm);
             if (!hasAvailableModels(currentInfo)) {
@@ -220,7 +218,7 @@ public class SdkOfflineMapService extends OfflineMapService {
         }
 
         try {
-            SafetyServiceModule ssm = requireSafetyModule();
+            SafetyServiceModule ssm = SdkBridge.requireSafetyModule();
             CompletableFuture<Void> future = new CompletableFuture<>();
             ssm.cancelOfflineMapsModelInfo(error -> {
                 if (!error.isSuccess()) {
@@ -258,7 +256,7 @@ public class SdkOfflineMapService extends OfflineMapService {
                     return;
                 }
 
-                SafetyServiceModule ssm = requireSafetyModule();
+                SafetyServiceModule ssm = SdkBridge.requireSafetyModule();
                 CompletableFuture<GetOfflineMapsModelInfoResults> future = new CompletableFuture<>();
                 ssm.getOfflineMapsModelInfo((error, result) -> {
                     if (!error.isSuccess()) {
@@ -305,7 +303,8 @@ public class SdkOfflineMapService extends OfflineMapService {
         }
 
         String sdkStatus = result.getOfflineMap().getStatus();
-        int percent = result.getOfflineMap().getPercent();
+        // 3.4.0 起 getPercent() 返回 double（3.3.7 为 int），显式取整向下兼容
+        int percent = (int) result.getOfflineMap().getPercent();
 
         if (SDK_STATUS_FINISH.equals(sdkStatus)) {
             updateStatus.set(OfflineMapUpdateStatus.FINISH);
@@ -413,7 +412,7 @@ public class SdkOfflineMapService extends OfflineMapService {
         if (result.getOfflineMap() != null) {
             var offlineMap = result.getOfflineMap();
             if (offlineMap.getUpdatedTime() > 0) {
-                updateTime = normalizeToEpochSeconds(offlineMap.getUpdatedTime());
+                updateTime = SdkBridge.normalizeToEpochSeconds(offlineMap.getUpdatedTime());
             }
             if (offlineMap.getModels() != null && !offlineMap.getModels().isEmpty()) {
                 String uuid = offlineMap.getModels().get(0).getUuid();
@@ -424,35 +423,5 @@ public class SdkOfflineMapService extends OfflineMapService {
             }
         }
         return new OfflineMapModelInfo(disabled, version, updateTime, description);
-    }
-
-    /**
-     * 将时间戳统一归一化为秒级 epoch。
-     * SDK 可能返回秒或毫秒级时间戳，通过阈值判断：
-     * 大于 10^12 视为毫秒，除以 1000 转为秒。
-     */
-    private static long normalizeToEpochSeconds(long timestamp) {
-        if (timestamp > 1_000_000_000_000L) {
-            return timestamp / 1000;
-        }
-        return timestamp;
-    }
-
-    /**
-     * 获取 SafetyServiceModule，不可用时抛出异常。
-     *
-     * @return SafetyServiceModule 实例
-     * @throws IllegalStateException SDK 未初始化或模块不可用
-     */
-    private SafetyServiceModule requireSafetyModule() {
-        Workspace ws = FlightHubSDK.getWorkspaceInstance();
-        if (ws == null) {
-            throw new IllegalStateException("Workspace 不可用，SDK 未初始化");
-        }
-        SafetyServiceModule ssm = ws.getSafetyServiceModule();
-        if (ssm == null) {
-            throw new IllegalStateException("SafetyServiceModule 不可用");
-        }
-        return ssm;
     }
 }

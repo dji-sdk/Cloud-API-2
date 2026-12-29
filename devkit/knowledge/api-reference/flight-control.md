@@ -6,7 +6,7 @@ audience: [agent, developer]
 complexity: intermediate
 summary: "飞控权限 API、DRC 链路、安全执行模板"
 last_updated: 2026-08-05
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 related:
   - api-reference/core-rules.md
   - architecture/control-authority.md

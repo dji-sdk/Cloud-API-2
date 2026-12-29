@@ -18,26 +18,96 @@ package com.dji.flighthub.mcp.session;
 
 import com.dji.flighthub.mcp.config.FlightHubProperties;
 import com.dji.flighthub.mcp.context.RequestContext;
+import com.dji.flighthub.mcp.sdk.SdkService;
 import com.dji.flighthub.mcp.transport.ClientRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * SessionManager 单元测试。
  */
 class SessionManagerTest {
 
+    private static final String SERVER_ADDRESS = "https://example.com";
+    private static final int SERVER_PORT = 443;
+    private static final String ACCESS_TOKEN = "test-token";
+    private static final String WORKSPACE_UUID = "ws-uuid-123";
+    private static final String HTTP_AUTH_KEY = "user_id";
+    private static final String HTTP_AUTH_VALUE = "test-user";
+    private static final String WS_URL =
+            "wss://example.com:443/openapi/v0.9/notification/ws/v1/notifications";
+
     private SessionManager sessionManager;
+    private SdkService sdkService;
 
     @BeforeEach
     void setUp() {
         FlightHubProperties properties = new FlightHubProperties();
         properties.getSecurity().setMaxLevel(3);
         properties.getSecurity().setSessionTimeout(1800);
+        properties.getServer().setAddress(SERVER_ADDRESS);
+        properties.getServer().setPort(SERVER_PORT);
+        properties.getAuth().setAccessToken(ACCESS_TOKEN);
+        properties.getAuth().setWorkspaceUuid(WORKSPACE_UUID);
+        properties.getAuth().setHttpAuthKey(HTTP_AUTH_KEY);
+        properties.getAuth().setHttpAuthValue(HTTP_AUTH_VALUE);
         sessionManager = new SessionManager(properties);
+        sdkService = mock(SdkService.class);
+        sessionManager.setSdkService(sdkService);
+    }
+
+    @Test
+    void getOrAutoConnect_shouldPassConfiguredAuthAndCreateSession_whenInitializeSucceeds() {
+        when(sdkService.initialize(SERVER_ADDRESS, SERVER_PORT, ACCESS_TOKEN,
+                WORKSPACE_UUID, WS_URL, HTTP_AUTH_KEY, HTTP_AUTH_VALUE)).thenReturn(1L);
+
+        SessionContext session = sessionManager.getOrAutoConnect();
+
+        assertNotNull(session);
+        assertEquals(WORKSPACE_UUID, session.getWorkspaceUuid());
+        assertSame(session, sessionManager.getActiveSession());
+        verify(sdkService).initialize(SERVER_ADDRESS, SERVER_PORT, ACCESS_TOKEN,
+                WORKSPACE_UUID, WS_URL, HTTP_AUTH_KEY, HTTP_AUTH_VALUE);
+    }
+
+    @Test
+    void getOrAutoConnect_shouldNotCreateSession_whenInitializeFails() {
+        when(sdkService.initialize(SERVER_ADDRESS, SERVER_PORT, ACCESS_TOKEN,
+                WORKSPACE_UUID, WS_URL, HTTP_AUTH_KEY, HTTP_AUTH_VALUE)).thenReturn(-1L);
+
+        assertNull(sessionManager.getOrAutoConnect());
+        assertFalse(sessionManager.hasActiveSession());
+        assertNull(sessionManager.getActiveSession());
+        verify(sdkService).initialize(SERVER_ADDRESS, SERVER_PORT, ACCESS_TOKEN,
+                WORKSPACE_UUID, WS_URL, HTTP_AUTH_KEY, HTTP_AUTH_VALUE);
+    }
+
+    @Test
+    void getOrAutoConnect_shouldRetryAndCreateSession_whenInitializeSucceedsAfterFailure() {
+        when(sdkService.initialize(SERVER_ADDRESS, SERVER_PORT, ACCESS_TOKEN,
+                WORKSPACE_UUID, WS_URL, HTTP_AUTH_KEY, HTTP_AUTH_VALUE)).thenReturn(-1L, 1L);
+
+        assertNull(sessionManager.getOrAutoConnect());
+        assertFalse(sessionManager.hasActiveSession());
+
+        SessionContext session = sessionManager.getOrAutoConnect();
+
+        assertNotNull(session);
+        assertSame(session, sessionManager.getActiveSession());
+        verify(sdkService, times(2)).initialize(SERVER_ADDRESS, SERVER_PORT, ACCESS_TOKEN,
+                WORKSPACE_UUID, WS_URL, HTTP_AUTH_KEY, HTTP_AUTH_VALUE);
+    }
+
+    @Test
+    void getOrAutoConnect_shouldNotInitialize_whenSessionExists() {
+        SessionContext existing = sessionManager.createSession(WORKSPACE_UUID, "TestWorkspace");
+
+        assertSame(existing, sessionManager.getOrAutoConnect());
+        verifyNoInteractions(sdkService);
     }
 
     @Test

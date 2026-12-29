@@ -118,7 +118,7 @@ public interface FlightTaskQueryService {
      * 任务摘要（看板聚合用）。
      *
      * @param taskId          任务 ID
-     * @param status          任务状态（CREATED / PREPARING / QUEUED / EXECUTING / PAUSED / SUCCESS / FAILED / CANCELLED）
+     * @param status          任务状态（CREATED / PREPARING / QUEUED / EXECUTING / PAUSED / SUSPENDED / SUCCESS / FAILED / CANCELLED）
      * @param taskType        任务类型（1=立即执行, 2=重复定时）
      * @param createDate      创建日期（yyyy-MM-dd）
      * @param durationSeconds 飞行时长（秒），SDK 取 waylineDuration，无数据时为 0
@@ -214,7 +214,7 @@ public interface FlightTaskQueryService {
      * @param taskUuid        任务 UUID
      * @param name            任务名称
      * @param sn              机场 SN
-     * @param status          任务状态字符串（CREATED / EXECUTING / PAUSED / SUCCESS / FAILED / CANCELLED）
+     * @param status          任务状态字符串（CREATED / PREPARING / QUEUED / EXECUTING / PAUSED / SUSPENDED / SUCCESS / FAILED / CANCELLED）
      * @param taskType        任务类型，取值对齐平台 TaskType 枚举：
      *                        0=未知, 1=即时, 2=重复定时（父任务）, 3=单次定时,
      *                        4=重复定时子任务, 5=连续执行, 6=连续执行子任务

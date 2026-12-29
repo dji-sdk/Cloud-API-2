@@ -20,8 +20,8 @@ export type FlightAreaType = 'nfz' | 'dfence' | 'noland'
 /** 飞行区域启用状态 */
 export type FlightAreaStatus = 'enable' | 'disable'
 
-/** 几何类型 */
-export type FlightAreaGeometryType = 'Polygon' | 'Circle' | 'LineString'
+/** 几何类型：Polygon/Circle 用于作业区、限飞区；Polyline（折线，带宽度）仅用于底座的禁降区 */
+export type FlightAreaGeometryType = 'Polygon' | 'Circle' | 'Polyline'
 
 /** GeoJSON Feature 内容 */
 export interface FlightAreaContent {
@@ -29,6 +29,8 @@ export interface FlightAreaContent {
   properties: {
     color: string
     clampToGround?: boolean
+    /** 底座返回的线宽，回写底座时原样保留 */
+    width?: number
   }
   geometry: {
     type: FlightAreaGeometryType
@@ -60,6 +62,7 @@ export interface CreateFlightAreaRequest {
 /** 更新飞行区域请求 */
 export interface UpdateFlightAreaRequest {
   name?: string
+  status?: FlightAreaStatus
   content?: FlightAreaContent
 }
 
@@ -123,3 +126,17 @@ export const FLIGHT_AREA_TYPE_LABELS: Record<FlightAreaType, string> = {
 export type DrawnGeometry =
   | { type: 'Polygon'; coordinates: number[][][] }
   | { type: 'Circle'; coordinates: [number, number]; radius: number }
+  | { type: 'Polyline'; coordinates: number[][][] }
+
+/** 禁降区折线宽度下限（米，底座规则） */
+export const NOLAND_LINE_WIDTH_MIN = 10
+/** 禁降区折线宽度上限（米，底座规则） */
+export const NOLAND_LINE_WIDTH_MAX = 100
+/** 禁降区折线宽度默认值（米） */
+export const NOLAND_LINE_WIDTH_DEFAULT = 10
+
+/** 飞行区域能力描述（后端 GET /api/v1/flight-areas/capabilities） */
+export interface FlightAreaCapabilities {
+  /** 是否支持修改启用状态；SDK 模式（以底座为准）下为 false */
+  statusEditable: boolean
+}

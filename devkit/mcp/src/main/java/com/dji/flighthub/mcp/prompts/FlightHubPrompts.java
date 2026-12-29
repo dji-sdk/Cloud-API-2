@@ -277,16 +277,20 @@ public class FlightHubPrompts {
             ### Step 6: Review Results
             ```
             fh_media_list(device_sn="{dock_sn}")
-            fh_flight_record(device_sn="{dock_sn}")
+            fh_flight_record(action="export", flight_task_ids=["<task_id>"], user_id="<user_id>")
             ```
             - Check captured media (photos/video) after mission completes
             - Review flight record for any anomalies
+            - Flight records are exported by task, not by device SN
 
             ### Error Handling
             - Upload failure: check file format (must be DJI KMZ)
             - Task execution failure: check dock status and weather conditions
             - If drone doesn't return: check `fh_wayline_status` for error details
-            - Dock cover not opening: use `fh_dock_control(dock_sn, action="cover_open")`
+            - Dock cover not opening: cover operations are debug-only. Enter debug mode first:
+              `fh_device_debug(device_sn="{dock_sn}", action="open_debug")` →
+              `fh_device_debug(device_sn="{dock_sn}", action="open_cover")` →
+              `fh_device_debug(device_sn="{dock_sn}", action="close_debug")`
             """;
 
     // ==================== Prompt 4: Check Device ====================
@@ -323,33 +327,35 @@ public class FlightHubPrompts {
 
             ### Step 2: Check HMS Alerts
             ```
-            fh_hms(device_sn="{device_sn}", action="list")
+            fh_device_manage(action="hms_current", device_sn="{device_sn}")
+            fh_hms(action="query_history", device_sn="{device_sn}")
             ```
             - HMS = Health Management System
-            - Shows active warnings/errors (battery degradation, sensor issues, etc.)
+            - `hms_current` listens for live alerts; `fh_hms` queries historical alerts (default last 24h)
             - Severity levels: notice / caution / warning / error
             - Critical errors: do NOT fly until resolved
 
             ### Step 3: Check Firmware
             ```
-            fh_firmware(device_sn="{device_sn}", action="status")
+            fh_firmware(action="check_status", device_sns=["{device_sn}"])
             ```
             - Shows current version and available updates
-            - If update available: consider `fh_firmware(action="upgrade")` during maintenance window
+            - If update available: consider `fh_firmware(action="upgrade", device_sns=["{device_sn}"], confirm=true)` during maintenance window
 
             ### Step 4: Review Flight Records (optional)
             ```
-            fh_flight_record(device_sn="{device_sn}")
+            fh_flight_record(action="export", flight_task_ids=["<task_id>"], user_id="<user_id>")
             ```
             - Historical flights: duration, distance, anomalies
+            - Flight records are exported by task UUID, not by device SN
             - Useful for maintenance scheduling
 
             ### Step 5: Run Diagnosis (if issues suspected)
             ```
-            fh_diagnosis(device_sn="{device_sn}", action="start")
+            fh_diagnosis(action="create", device_sn="{device_sn}")
             ```
             - Runs self-test on device hardware
-            - Check results with `fh_diagnosis(action="result")`
+            - Check results with `fh_diagnosis(action="get_report", report_uuid="<report_uuid>")`
 
             ### Summary Checklist
             Report to the user:
@@ -386,20 +392,23 @@ public class FlightHubPrompts {
             fh_media_list(device_sn="{drone_sn}")
             ```
             - Returns photos and videos from the latest flight
-            - Each item has: media_id, file_name, size, capture_time, type (photo/video)
+            - Each item has: file_id, object_key, file_name, size, capture_time, type (photo/video)
+            - Use `file_id` for `fh_media_download` / `fh_media_delete`; `object_key` is only for `batch_url`
 
             ### Step 2: Download Selected Media
             ```
-            fh_media_download(device_sn="{drone_sn}", media_id="<id>", save_path="/output/")
+            fh_media_download(action="get_url", file_id=<file_id>)
             ```
-            - Download specific files for processing
-            - For bulk download: iterate over media_list results
+            - Returns a pre-signed download URL for one file; save it with the suggested_filename from the response
+            - For bulk download: `fh_media_download(action="batch_url", object_keys=["<object_key1>", "<object_key2>"])`
 
             ### Step 3: Initiate 3D Reconstruction (optional)
             ```
-            fh_terra(action="create", device_sn="{drone_sn}", task_name="Site Survey 3D Model")
+            fh_terra(action="create_reconstruction", media_ids=["<media_folder_id>"],
+                     reconstruction_type="ortho_2d", name="Site Survey 3D Model")
             ```
             - Creates a Terra reconstruction task from captured survey photos
+            - `reconstruction_type`: `ortho_2d` / `mesh_3d` / `point_cloud`
             - Processing takes 10-60 minutes depending on photo count
 
             ### Step 4: Monitor Terra Progress
@@ -411,14 +420,15 @@ public class FlightHubPrompts {
 
             ### Step 5: Archive Flight Record
             ```
-            fh_flight_record(device_sn="{drone_sn}")
+            fh_flight_record(action="export", flight_task_ids=["<task_id>"], user_id="<user_id>")
             ```
             - Captures: flight path, duration, max altitude, distance
+            - Flight records are exported by task UUID, not by device SN
             - Useful for compliance reporting and maintenance tracking
 
             ### Step 6: Cleanup Media (optional)
             ```
-            fh_media_delete(device_sn="{drone_sn}", media_ids=["<id1>", "<id2>"])
+            fh_media_delete(file_ids=[<file_id1>, <file_id2>], confirm=true)
             ```
             - ⚠️ Requires human confirmation
             - Free device storage after confirmed download

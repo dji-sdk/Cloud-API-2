@@ -18,6 +18,7 @@
 import { ref, watch } from 'vue'
 import type { ImageItem } from '@/types/terra'
 import { fetchReconstructionImages } from '@/api/terra'
+import { buildTerraMediaUrl } from '@/utils/terraMediaUrl'
 
 const props = defineProps<{
   visible: boolean
@@ -71,7 +72,7 @@ function onImageError(id: string) {
             <div class="image-thumb">
               <img
                 v-if="img.url && !failedIds.has(img.id)"
-                :src="img.url"
+                :src="buildTerraMediaUrl(img.url)"
                 :alt="img.name"
                 loading="lazy"
                 @error="onImageError(img.id)"

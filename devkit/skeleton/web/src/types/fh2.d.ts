@@ -106,12 +106,15 @@ export interface FH2API {
   /** 初始化推送中心（WebSocket 消息通道） */
   initNotifyCenter(wssUrl: string, auth: { authKeys: string[]; headers: () => Record<string, string> }): void
 
-  /** 加载地图底图 */
-  loadMap(serverUrl: string, auth: { authKeys: string[]; headers: () => Record<string, string> }, wssUrl?: string): void
+  /** 加载地图底图；新版 SDK 返回挂载完成的 Promise，兼容旧版同步入口。 */
+  loadMap(serverUrl: string, auth: { authKeys: string[]; headers: () => Record<string, string> }, wssUrl?: string): void | Promise<void>
+  /** 仅清理地图；用于起图后尚未加载组件就离开的场景，旧版 SDK 可能未提供。 */
+  destroyMap?(): void | Promise<boolean | void>
 
   /** 以 DOM id 字符串定位挂载点，不接受元素引用 */
   loadCockpit(domId: string, config: FH2CockpitConfig): void
-  destroyCockpit(isEffect?: boolean): void
+  /** 新版 SDK 异步销毁；false 表示组件不存在、未执行销毁。 */
+  destroyCockpit(isEffect?: boolean): void | Promise<boolean | void>
 
   /** 航线预览 */
   loadWaylineView(domId: string, params: {
@@ -124,8 +127,11 @@ export interface FH2API {
   loadDeviceWindow(domId: string, config: DeviceWindowConfig): Promise<DeviceWindowInstance[]>
   /** 更新设备小窗的设备列表 */
   updateDeviceWindow(config: { devices: string }): void
-  /** 销毁设备小窗 */
-  destroyDeviceWindow(): void
+  /**
+   * 销毁设备小窗（异步卸载，必须 await 后再起图）。
+   * @param self true 仅销毁小窗浮层、保留地图；false/省略时一并销毁地图与 project-app
+   */
+  destroyDeviceWindow(self?: boolean): Promise<boolean | void>
 
   subscribe(eventName: FH2EventName, callback: (...args: unknown[]) => void): void
   unsubscribe(eventName: FH2EventName): void
@@ -457,5 +463,7 @@ declare global {
     WaylineEditor: typeof WaylineEditor
     UranusDeviceManagerApp: UranusDeviceManagerApp
     FlyDataReplay: typeof FlyDataReplay
+    /** paas.js 注入的全局 i18n 文案字典，传给 WaylineEditor 的 locale.messages */
+    URANUS_LANGUAGE?: unknown
   }
 }

@@ -18,6 +18,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import type { LiveDeviceInfo } from '@/types/liveStream'
 import { fetchOnlineDevices } from '@/api/liveStream'
+import DeviceOnlineTag from './DeviceOnlineTag.vue'
 
 const emit = defineEmits<{
   addDevice: [sn: string]
@@ -102,18 +103,21 @@ onUnmounted(() => {
             <button class="device-card__btn" @click="handleDeviceClick(device.dock.sn)">
               {{ device.dock.model }} · {{ device.dock.sn }}
             </button>
+            <DeviceOnlineTag :online="device.dock.online" />
           </div>
           <div v-if="device.baseStation" class="device-card__row">
             <span class="device-card__tag device-card__tag--base">基站</span>
             <button class="device-card__btn" @click="handleDeviceClick(device.baseStation.sn)">
               {{ device.baseStation.model }} · {{ device.baseStation.sn }}
             </button>
+            <DeviceOnlineTag :online="device.baseStation.online" />
           </div>
           <div v-if="device.drone" class="device-card__row">
             <span class="device-card__tag device-card__tag--drone">飞机</span>
             <button class="device-card__btn" @click="handleDeviceClick(device.drone.sn)">
               {{ device.drone.model }} · {{ device.drone.sn }}
             </button>
+            <DeviceOnlineTag :online="device.drone.online" />
           </div>
         </div>
       </div>

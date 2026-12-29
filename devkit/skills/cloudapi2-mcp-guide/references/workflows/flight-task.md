@@ -6,7 +6,7 @@
 |---|---|---|
 | wayline_uuid (already in workspace) | `fh_flight_task(action=create)` | sn = **DOCK** SN |
 | KMZ 已在对象存储（key） | `fh_workspace(action=submit)` → `fh_workspace(action=list)` → `fh_flight_task(action=create)` | submit 返回 `wayline_uuid`/`async_request_id`，超时可 list 复查 |
-| 本地 KMZ 文件（绝对路径） | `fh_workspace(action=submit)` → `fh_flight_task(action=create)` | `file_path` 传绝对路径（如 `/tmp/wayline-xxx.kmz`），需位于 `/tmp` 或 `FH_WAYLINE_UPLOAD_DIR` 内；MCP 自动 `importKmz` 上传 |
+| 本地 KMZ 文件（绝对路径） | `fh_workspace(action=submit)` → `fh_flight_task(action=create)` | `file_path` 传绝对路径（如 `/tmp/wayline-xxx.kmz`），需位于 `FH_WAYLINE_UPLOAD_DIR` 内（本机 stdio 经 `run-mcp-local.sh` 启动时默认为 `/tmp`，否则代码默认 `/var/lib/flighthub/wayline-upload`）；MCP 自动 `importKmz` 上传 |
 | KMZ public URL (https://...) | `fh_wayline_upload` → `fh_flight_task(action=create)` | drone_sn = **DRONE** SN；upload 只导入航线，不建任务 |
 | Nothing specified | `fh_workspace(action=list)` first | — |
 
@@ -28,7 +28,7 @@ User intent: 创建/执行航线任务
          │    ├─ 本地 KMZ 文件（绝对路径，如 /tmp/wayline-xxx.kmz）
          │    │    → Step 1: fh_workspace(action=submit, file_path=<absolute_path>, wayline_name=...)
          │    │    NOTE: 以 `/` 开头的引用走本地文件通道，MCP 先 importKmz 上传再登记导入；
-         │    │          路径必须在 /tmp 或 FH_WAYLINE_UPLOAD_DIR 目录内，否则直接拒绝
+         │    │          路径必须在 FH_WAYLINE_UPLOAD_DIR 目录内（本机 stdio 经 run-mcp-local.sh 启动默认 /tmp，否则默认 /var/lib/flighthub/wayline-upload），否则直接拒绝
          │    │    → Step 2: 取返回的 wayline_uuid / kmz_object_key
          │    │    → Step 3: fh_flight_task(action=create, sn=DOCK_SN, wayline_uuid=<from step 2>)
          │    │
@@ -54,7 +54,7 @@ User intent: 创建/执行航线任务
 - ❌ User has a local KMZ file → called `fh_flight_task(create)` directly → WRONG: 本地磁盘文件不能传给 `fh_flight_task`；应先 `fh_workspace(action=submit, file_path=<绝对路径>)` 导入工作区
 - ❌ 以为 `fh_wayline_upload` 会顺带创建任务 → WRONG：它只把航线导入工作区并返回 `wayline_uuid`，创建任务仍需 `fh_flight_task(action=create)`
 - ❌ User has URL → called `fh_workspace(submit)` → WRONG: `submit` 接受的是**本地绝对路径**或**对象存储 key**，不是公网 URL；公网 URL 用 `fh_wayline_upload`
-- ❌ 以为 `fh_workspace(submit)` 的 `file_path` 只能传对象存储 key → WRONG：以 `/` 开头的值按本地绝对路径处理，MCP 会先 `importKmz` 上传；但路径必须位于 `/tmp` 或 `FH_WAYLINE_UPLOAD_DIR` 内，越界（如 `../` 或符号链接逃逸）会被拒绝
+- ❌ 以为 `fh_workspace(submit)` 的 `file_path` 只能传对象存储 key → WRONG：以 `/` 开头的值按本地绝对路径处理，MCP 会先 `importKmz` 上传；但路径必须位于 `FH_WAYLINE_UPLOAD_DIR` 内（本机 stdio 经 `run-mcp-local.sh` 启动默认 `/tmp`，否则默认 `/var/lib/flighthub/wayline-upload`），越界（如 `../` 或符号链接逃逸）会被拒绝
 
 ## Parameter Cheat Sheet
 

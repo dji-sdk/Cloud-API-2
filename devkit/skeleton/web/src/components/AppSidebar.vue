@@ -28,7 +28,7 @@ import {
   Wrench,
   Globe,
   Box,
-
+  ScanEye,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
 
@@ -45,6 +45,7 @@ const navItems: NavItem[] = [
   { path: '/', label: '数据看板', icon: LayoutDashboard },
   { path: '/devices', label: '设备管理', icon: Cpu },
   { path: '/cockpit', label: '飞行舱', icon: Gamepad2 },
+  { path: '/fov-demo', label: 'SEI视锥', icon: ScanEye },
   { path: '/wayline', label: '航线库', icon: Route },
   { path: '/flight-tasks', label: '任务管理', icon: PlayCircle },
   { path: '/media', label: '媒体管理', icon: Camera },

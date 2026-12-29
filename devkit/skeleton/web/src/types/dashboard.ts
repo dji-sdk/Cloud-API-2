@@ -30,12 +30,12 @@ export interface DroneStats {
   offline: number
 }
 
-/** 中继站汇总（mock） */
+/** 中继站汇总（取自设备树的基站与 relay 节点） */
 export interface RelayStats {
   total: number
   online: number
   offline: number
-  _mock: true
+  _mock: boolean
 }
 
 /** 计数指标 */

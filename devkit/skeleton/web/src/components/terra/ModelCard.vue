@@ -18,6 +18,7 @@
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import type { ModelFile } from '@/types/terra'
 import { formatDateTime } from '@/utils/format'
+import { buildTerraMediaUrl } from '@/utils/terraMediaUrl'
 import { Map, Layers, CircleDot, ScanEye, Sparkles, Radar, MoreHorizontal } from 'lucide-vue-next'
 import type { Component } from 'vue'
 
@@ -135,7 +136,7 @@ function handleAction(action: string, event: Event) {
     <div class="card-thumbnail">
       <img
         v-if="model.thumbnailUrl && !thumbnailFailed"
-        :src="model.thumbnailUrl"
+        :src="buildTerraMediaUrl(model.thumbnailUrl)"
         :alt="model.name"
         class="thumbnail-img"
         loading="lazy"

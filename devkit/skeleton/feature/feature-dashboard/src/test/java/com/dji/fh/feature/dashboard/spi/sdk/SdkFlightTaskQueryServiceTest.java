@@ -315,6 +315,24 @@ class SdkFlightTaskQueryServiceTest {
         assertThat(page.tasks().get(0).status()).isEqualTo("FAILED");
     }
 
+    /**
+     * 平台状态 3（飞行中暂停）与 6（挂起）语义不同、可执行的操作也不同：
+     * 只有 6 能通过状态接口解除挂起，二者必须分开映射（HYAPP-201219）。
+     */
+    @Test
+    void listTasksPaged_shouldDistinguishPausedFromSuspended_whenStatus3And6Returned() {
+        stubByTaskType(taskType -> taskType == 0
+                ? List.of(task("paused", nowMillis(), 3), task("suspended", nowMillis(), 6))
+                : List.of());
+
+        FlightTaskPage page = service.listTasksPaged(null, 1, 10);
+
+        assertThat(page.tasks()).extracting(FlightTaskDto::taskUuid, FlightTaskDto::status)
+                .containsExactlyInAnyOrder(
+                        tuple("paused", "PAUSED"),
+                        tuple("suspended", "SUSPENDED"));
+    }
+
     @Test
     void listTasksPaged_shouldMapExtendedStatus_whenStatus7To10Returned() {
         stubByTaskType(taskType -> switch (taskType) {

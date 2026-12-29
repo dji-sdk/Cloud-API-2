@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 封装 pf-device-simulator-service HmsService，进行 HMS 故障注入调试。
+ * 封装设备模拟器服务 HmsService，进行 HMS 故障注入调试。
  *
  * <p>不含 Favorites/Presets 的增删改（模板策展功能，非 v1 范围）。全部为 L0（只读）或
  * L1（写，均可撤销），无需 confirm。

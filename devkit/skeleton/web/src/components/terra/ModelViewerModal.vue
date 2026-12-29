@@ -20,6 +20,7 @@ import { X, ChevronLeft, ChevronRight, Loader2 } from 'lucide-vue-next'
 import { fetchModelDetail } from '@/api/terra'
 import { useModelViewer } from '@/composables/useModelViewer'
 import { formatDateTime } from '@/utils/format'
+import { buildTerraMediaUrl } from '@/utils/terraMediaUrl'
 import type { ModelDetail, ModelFile } from '@/types/terra'
 
 const props = defineProps<{
@@ -211,7 +212,7 @@ onUnmounted(() => {
           >
             <img
               v-if="model.thumbnailUrl"
-              :src="model.thumbnailUrl"
+              :src="buildTerraMediaUrl(model.thumbnailUrl)"
               :alt="model.name"
               class="thumb-img"
             />

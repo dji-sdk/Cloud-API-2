@@ -8,7 +8,6 @@
 ## 目录
 
 - [这是什么](#这是什么)
-- [前置条件](#前置条件)
 - [快速开始](#快速开始一键接入)
 - [调用流程](#调用流程)
 - [工具目录（67 个 fh_* + 4 个 sim_*）](#工具目录67-个-fh_-4-个-sim_)
@@ -53,18 +52,6 @@ DJI Cloud API 2 MCP Server 是一个符合 [MCP 规范（2025-06-18）](https://
 - AI 辅助巡检调度：用自然语言描述巡检路线，Agent 自动生成航线并执行飞行任务
 - 无人机状态监控：AI 持续查询设备遥测，异常时自动触发告警或返航
 - 开发与调试加速：开发者在 IDE 中直接对话 DJI Cloud API 2，无需切换控制台
-
----
-
-## 前置条件
-
-| 条件 | 说明 | 获取方式 |
-|------|------|---------|
-| **DJI 开发者账户** | 注册 DJI 开发者平台 | [developer.dji.com](https://developer.dji.com) |
-| **DJI Cloud API 2 接入权限** | 企业 API 权限 + 工作空间 | 联系 DJI 企业技术支持申请 |
-| **工作空间凭证** | 服务地址 / 访问令牌 / 工作空间 UUID | 登录 DJI Cloud API 2 管理控制台获取 |
-
-> MCP Server 由平台侧统一部署，用户无需本地编译或运行任何进程。
 
 ---
 
@@ -196,7 +183,7 @@ fh_connect                           ← 必须第一步
 | `fh_drone_snapshot` | 获取无人机实时快照：位置 / 电量 / 姿态 / 速度 / 飞行模式 | L0 |
 | `fh_dock_snapshot` | 获取机场实时快照：位置 / 舱盖状态 / 电源 / 存储 / 无人机在仓 | L0 |
 | `fh_device_manage` | 设备详情 / 重命名 / 解绑 / HMS 健康告警查询 | L0（rename/unbind 为 L1） |
-| `fh_dock_control` | 控制机场：开/关舱盖、启/停充电、开/关补光灯 | L1 |
+| `fh_dock_control` | 控制机场补光灯（舱盖 / 充断电仅调试模式，须走 `fh_device_debug`） | L1 |
 | `fh_deploy_subscribe` | 机场部署事件订阅：视觉侦察任务状态 / 障碍物 / 异常信息 / 星历下载状态 | L0 |
 
 ### 航线任务（7 个）
@@ -288,9 +275,9 @@ fh_connect                           ← 必须第一步
 
 | 工具 | 说明 | 安全等级 |
 |------|------|----------|
-| `fh_hms` | HMS 健康管理系统：查询当前告警 / 历史告警 / 告警订阅 | L0 |
+| `fh_hms` | HMS 健康管理系统：历史告警查询（`query_history`，默认近 24 小时，分页） | L0 |
 | `fh_diagnosis` | 设备诊断：创建诊断报告 / 查询报告 / 列表 / 操作 | L0（create/operate 为 L1） |
-| `fh_device_debug` | 设备调试（机场运维）：开关舱盖、无人机上下电、重启、格式化、限高/限距、障碍物规避、网络测试 | L1 |
+| `fh_device_debug` | 设备调试（机场运维，31 个 action）：调试模式、开关舱盖、启停充电、无人机上下电、重启、格式化、限高/限距、障碍物规避、网络测试 | L1 |
 
 ### 运维工具（6 个）
 
@@ -624,7 +611,6 @@ SSE 端点默认：`http://localhost:8080/pf-devkit/ai-plugin/mcp/sse`
 |------|------|
 | **GitHub Issues** | 报告 Bug 或提交功能建议 |
 | **DJI 开发者论坛** | [sdk-forum.dji.com](https://sdk-forum.dji.com) — SDK 技术问题 |
-| **DJI 企业技术支持** | DJI Cloud API 2 接入权限、SDK 授权、账户问题，请联系 DJI 商务 |
 
 > 提交 Issue 时请附上：MCP Server 版本、错误日志（如有）、复现步骤。
 

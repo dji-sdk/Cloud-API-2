@@ -6,7 +6,7 @@ audience: [agent, developer, operator]
 complexity: intermediate
 summary: "四层分诊错误码字典（errorCode → httpCode → serverCode → deviceCode）"
 last_updated: 2026-09-18
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 related:
   - api-reference/core-rules.md
   - operations/deployment.md

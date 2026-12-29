@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * fh_takeoff — 命令无人机起飞。
  * 起飞后无人机将悬停在目标高度，等待下一条指令。
- * 前置条件：必须已获取飞行控制权且 DRC 链路已建立（fh_control_acquire + fh_drc_connect）。
+ * 机场托管设备起飞走 HTTP 管理通道，不抢占飞行控制权、不依赖 DRC 链路。
  *
  * <p>安全等级：L2（需要 confirm=true）
  *
@@ -177,7 +177,8 @@ public class FhTakeoffTool extends AbstractMcpTool {
                         + "this is normal. Only the airport/dock (gateway) needs to be online. "
                         + "Never block takeoff solely because drone.online is false; "
                         + "always check airport.online instead. "
-                        + "Prerequisites: control authority + DRC link established.");
+                        + "Dock-based takeoff uses the HTTP management channel: it does NOT "
+                        + "acquire flight control authority and does NOT require a DRC link.");
 
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
@@ -240,7 +241,7 @@ public class FhTakeoffTool extends AbstractMcpTool {
 
     /**
      * 执行一键起飞操作。
-     * 前置条件：持有控制权 + DRC 链路 + confirm。安全等级 L2。
+     * 前置条件：confirm。机场托管起飞不抢控、不建立 DRC 链路。安全等级 L2。
      *
      * @param args 输入参数
      * @return 执行结果
@@ -270,8 +271,8 @@ public class FhTakeoffTool extends AbstractMcpTool {
         String dockSn = getStringArg(args, PARAM_DOCK_SN, null);
 
         // 3. 飞行操作前置人工确认
-        //    先要求操作员显式确认，再做 DRC 链路就绪/抢控，杜绝"静默抢控 + 起飞"链路
-        //    dry_run 模式无需确认，直接走预览分支（见 step 8）
+        //    先要求操作员显式确认，再下发起飞，杜绝"静默执行 + 起飞"链路
+        //    dry_run 模式无需确认，直接走预览分支（见 step 7）
         if (!isDryRun(args)) {
             Map<String, Object> preConfirmError = requireHumanConfirm(args, ACTION_TAKEOFF, droneSn,
                     buildConfirmMessage(droneSn, args, 0, false, false));
@@ -319,8 +320,7 @@ public class FhTakeoffTool extends AbstractMcpTool {
         }
 
         // 7. dry_run 模式：参数校验通过，返回预览（无需 confirm）
-        //    必须在 ensureDrcLink 之前返回，保证干跑不抢控、不建立 DRC 链路；
-        //    因此预览中的前置条件只列已实际检查的项，不能声明 drc_linked
+        //    预览中的前置条件只列已实际检查的项，不能声明 control_acquired / drc_linked
         if (isDryRun(args)) {
             return dryRunResult(
                     "Would take off drone " + droneSn + " to altitude " + (int) targetHeight + "m",
@@ -334,20 +334,13 @@ public class FhTakeoffTool extends AbstractMcpTool {
                             getSecurityLevel(), requiresHumanConfirmation()));
         }
 
-        // 8. 确保 DRC 链路就绪（自动获取控制权 + 连接 DRC）— 确认通过后才执行
-        //    若用户此前显式断开，ensureDrcLink 会拒绝静默重连并要求 fh_drc_connect
-        Map<String, Object> drcError = ensureDrcLink(session, droneSn, sdkService);
-        if (drcError != null) {
-            return drcError;
-        }
-
-        // 9. Mock 模式：直接执行起飞
+        // 8. Mock 模式：直接执行起飞
         if (sdkService.isMockMode()) {
             return takeoffInMockMode(session, droneSn, dockSn, targetHeight, outOfControlAction,
                     securityTakeoffHeight, rthAltitude, maxSpeed);
         }
 
-        // 10. 真实 SDK 调用：dock_sn 必填（用于获取机场坐标）
+        // 9. 真实 SDK 调用：dock_sn 必填（用于获取机场坐标）
         if (dockSn == null) {
             return errorResult("Missing required parameter: dock_sn",
                     "dock_sn is required in real SDK mode to fetch dock GPS coordinates "
@@ -453,73 +446,71 @@ public class FhTakeoffTool extends AbstractMcpTool {
             int rthAltitude,
             int maxSpeed) {
         try {
-            return executeWithDrcRetry(session, droneSn, sdkService, () -> {
-                Drone drone = sdkService.getDrone(droneSn);
-                if (drone == null) {
-                    return errorResult("Drone instance not found: " + droneSn,
-                            "Drone SN not registered in SDK. Ensure the dock/airport is online "
-                                    + "and the drone SN is correct. "
-                                    + "Note: drone.online=false is normal for docked drones — "
-                                    + "only the airport/dock (gateway) must be online to execute takeoff. "
-                                    + "Use fh_device_list to verify airport online status.");
+            Drone drone = sdkService.getDrone(droneSn);
+            if (drone == null) {
+                return errorResult("Drone instance not found: " + droneSn,
+                        "Drone SN not registered in SDK. Ensure the dock/airport is online "
+                                + "and the drone SN is correct. "
+                                + "Note: drone.online=false is normal for docked drones — "
+                                + "only the airport/dock (gateway) must be online to execute takeoff. "
+                                + "Use fh_device_list to verify airport online status.");
+            }
+
+            DockLocation dockLocation = fetchDockLocation(dockSn);
+            if (dockLocation == null) {
+                return errorResult("Failed to fetch dock location for dock: " + dockSn,
+                        "Dock GPS coordinates are required for takeoff. "
+                                + "Ensure dock is online and has valid RTK/GPS coordinates. "
+                                + "If dock location is (0,0), perform RTK calibration first "
+                                + "via fh_device_debug(rtk_calibrate_manual or rtk_calibrate_network).");
+            }
+            if (dockLocation.getLatitude() == 0.0 && dockLocation.getLongitude() == 0.0) {
+                return errorResult("Dock GPS coordinates are (0, 0) for dock: " + dockSn,
+                        "Dock has not acquired valid GPS fix. "
+                                + "Perform RTK calibration first via fh_device_debug "
+                                + "(action=rtk_calibrate_manual or rtk_calibrate_network).");
+            }
+
+            TakeoffParams params = new TakeoffParams();
+            params.setTargetHeight(targetHeight);
+            params.setSecurityTakeoffHeight(securityTakeoffHeight);
+            params.setMaxSpeed(maxSpeed);
+            params.setRthAltitude(rthAltitude);
+            params.setRthMode(RTH_MODE_PRESET);
+            params.setTargetLatitude(dockLocation.getLatitude());
+            params.setTargetLongitude(dockLocation.getLongitude());
+            params.setOutOfControlAction(mapOutOfControlAction(outOfControlAction));
+
+            // 日志只输出 3 位小数坐标（约 0.1m 精度），避免全精度经纬度敏感信息外泄；
+            // 参数赋值仍保留全精度（params.setTargetLatitude/Longitude 使用原始值）
+            log.info("fh_takeoff: drone={}, dock={}, lat={}, lon={}, "
+                            + "targetHeight={}m, securityTakeoffHeight={}m, "
+                            + "rthAltitude={}m, rthMode={}, maxSpeed={}m/s",
+                    droneSn, dockSn,
+                    String.format("%.3f", dockLocation.getLatitude()),
+                    String.format("%.3f", dockLocation.getLongitude()),
+                    targetHeight, securityTakeoffHeight,
+                    rthAltitude, RTH_MODE_PRESET, maxSpeed);
+
+            CompletableFuture<TakeoffResult> future = new CompletableFuture<>();
+            drone.getTakeoffModule().takeoff(params, (error, result) -> {
+                if (error.isSuccess()) {
+                    future.complete(result);
+                } else {
+                    future.completeExceptionally(
+                            new SdkCallbackBridge.SdkException(
+                                    error.getServerCode(), formatSdkError(error)));
                 }
-
-                DockLocation dockLocation = fetchDockLocation(dockSn);
-                if (dockLocation == null) {
-                    return errorResult("Failed to fetch dock location for dock: " + dockSn,
-                            "Dock GPS coordinates are required for takeoff. "
-                                    + "Ensure dock is online and has valid RTK/GPS coordinates. "
-                                    + "If dock location is (0,0), perform RTK calibration first "
-                                    + "via fh_device_debug(rtk_calibrate_manual or rtk_calibrate_network).");
-                }
-                if (dockLocation.getLatitude() == 0.0 && dockLocation.getLongitude() == 0.0) {
-                    return errorResult("Dock GPS coordinates are (0, 0) for dock: " + dockSn,
-                            "Dock has not acquired valid GPS fix. "
-                                    + "Perform RTK calibration first via fh_device_debug "
-                                    + "(action=rtk_calibrate_manual or rtk_calibrate_network).");
-                }
-
-                TakeoffParams params = new TakeoffParams();
-                params.setTargetHeight(targetHeight);
-                params.setSecurityTakeoffHeight(securityTakeoffHeight);
-                params.setMaxSpeed(maxSpeed);
-                params.setRthAltitude(rthAltitude);
-                params.setRthMode(RTH_MODE_PRESET);
-                params.setTargetLatitude(dockLocation.getLatitude());
-                params.setTargetLongitude(dockLocation.getLongitude());
-                params.setOutOfControlAction(mapOutOfControlAction(outOfControlAction));
-
-                // 日志只输出 3 位小数坐标（约 0.1m 精度），避免全精度经纬度敏感信息外泄；
-                // 参数赋值仍保留全精度（params.setTargetLatitude/Longitude 使用原始值）
-                log.info("fh_takeoff: drone={}, dock={}, lat={}, lon={}, "
-                                + "targetHeight={}m, securityTakeoffHeight={}m, "
-                                + "rthAltitude={}m, rthMode={}, maxSpeed={}m/s",
-                        droneSn, dockSn,
-                        String.format("%.3f", dockLocation.getLatitude()),
-                        String.format("%.3f", dockLocation.getLongitude()),
-                        targetHeight, securityTakeoffHeight,
-                        rthAltitude, RTH_MODE_PRESET, maxSpeed);
-
-                CompletableFuture<TakeoffResult> future = new CompletableFuture<>();
-                drone.getTakeoffModule().takeoff(params, (error, result) -> {
-                    if (error.isSuccess()) {
-                        future.complete(result);
-                    } else {
-                        future.completeExceptionally(
-                                new SdkCallbackBridge.SdkException(
-                                        error.getServerCode(), formatSdkError(error)));
-                    }
-                });
-                TakeoffResult takeoffResult = SdkCallbackBridge.await(future);
-
-                String flightId = takeoffResult != null ? takeoffResult.getFlightId() : "unknown";
-                session.setActiveFlightId(flightId);
-                session.setFlightPhase(FlightPhase.TAKING_OFF);
-
-                return buildTakeoffResult(
-                        droneSn, dockSn, flightId, targetHeight, outOfControlAction,
-                        securityTakeoffHeight, rthAltitude, maxSpeed, "");
             });
+            TakeoffResult takeoffResult = SdkCallbackBridge.await(future);
+
+            String flightId = takeoffResult != null ? takeoffResult.getFlightId() : "unknown";
+            session.setActiveFlightId(flightId);
+            session.setFlightPhase(FlightPhase.TAKING_OFF);
+
+            return buildTakeoffResult(
+                    droneSn, dockSn, flightId, targetHeight, outOfControlAction,
+                    securityTakeoffHeight, rthAltitude, maxSpeed, "");
         } catch (SdkCallbackBridge.SdkTimeoutException e) {
             log.error("fh_takeoff timeout for drone {}: {}", droneSn, e.getMessage());
             return errorResult("SDK timeout: " + e.getMessage(),

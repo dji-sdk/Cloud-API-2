@@ -119,6 +119,9 @@ function fromLocalDatetime(value: string): number | null {
       <p v-if="isEdit && isCurrentStrategyUnsupported" class="field-warning">
         {{ UNSUPPORTED_STRATEGY_SAVE_HINT }}
       </p>
+      <p v-if="!isEdit && strategy === 'immediate'" class="field-hint">
+        立即任务创建后自动下发；若所选设备当前已有进行中的任务，创建将被拦截。
+      </p>
     </div>
 
     <!-- 单次定时 -->

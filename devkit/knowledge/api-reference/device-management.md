@@ -6,7 +6,7 @@ audience: [agent, developer]
 complexity: intermediate
 summary: "设备发现 → 订阅 → 控制全流程"
 last_updated: 2026-08-05
-sdk_version: "3.3.7"
+sdk_version: "3.4.0"
 related:
   - api-reference/core-rules.md
   - api-reference/flight-control.md

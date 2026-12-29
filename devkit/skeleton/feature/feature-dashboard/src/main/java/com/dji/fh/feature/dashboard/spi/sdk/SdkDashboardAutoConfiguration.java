@@ -16,6 +16,7 @@
 
 package com.dji.fh.feature.dashboard.spi.sdk;
 
+import com.dji.fh.feature.dashboard.spi.AssetInventoryService;
 import com.dji.fh.feature.dashboard.spi.FlightTaskCommandService;
 import com.dji.fh.feature.dashboard.spi.FlightTaskConflictService;
 import com.dji.fh.feature.dashboard.spi.FlightTaskQueryService;
@@ -23,10 +24,14 @@ import com.dji.fh.feature.dashboard.spi.MediaCountService;
 import com.dji.fh.feature.dashboard.spi.ModelCountService;
 import com.dji.fh.feature.dashboard.spi.PersonnelCountService;
 import com.dji.fh.feature.dashboard.spi.WaylineQueryService;
+import com.dji.fh.feature.dashboard.spi.platform.DashboardInventoryProperties;
+import com.dji.fh.feature.dashboard.spi.platform.PlatformAssetInventoryService;
 import com.dji.fh.feature.user.repository.UserRepository;
 import com.dji.fh.kernel.spi.query.DeviceQueryService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -42,7 +47,20 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @ConditionalOnProperty(name = "fh.skeleton.sdk.mode", havingValue = "sdk")
 @ConditionalOnClass(name = "com.dji.flighthubsdk.FlightHubSDK")
+@EnableConfigurationProperties(DashboardInventoryProperties.class)
 public class SdkDashboardAutoConfiguration {
+
+    /**
+     * 装配平台设备库服务，查询失败时不回退到 mock 或 SDK 拓扑。
+     *
+     * @param properties 设备库 HTTP 查询配置
+     * @return 平台设备库服务
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public AssetInventoryService assetInventoryService(DashboardInventoryProperties properties) {
+        return new PlatformAssetInventoryService(properties);
+    }
 
     @Bean
     public FlightTaskQueryService flightTaskQueryService(DeviceQueryService deviceQueryService,

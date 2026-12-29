@@ -134,10 +134,12 @@ onMounted(() => {
       <MediaSidebar
         :active-type="filters.fileType"
         :device-sn="filters.deviceSn"
+        :flight-id="filters.flightId"
         :start-time="filters.startTime"
         :end-time="filters.endTime"
         @update:active-type="filters.fileType = $event"
         @update:device-sn="filters.deviceSn = $event"
+        @update:flight-id="filters.flightId = $event"
         @update:start-time="filters.startTime = $event"
         @update:end-time="filters.endTime = $event"
       />

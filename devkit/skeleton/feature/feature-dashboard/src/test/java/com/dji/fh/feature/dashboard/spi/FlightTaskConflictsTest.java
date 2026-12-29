@@ -72,19 +72,18 @@ class FlightTaskConflictsTest {
     }
 
     /**
-     * BFF 三种定时策略（repeat/once/continuous）各自映射到的 task_type 都要参与候选侧比对。
+     * PaaS 协议下 BFF 能产出的定时类 task_type 只有 2（条件任务 = 单次定时），必须参与候选侧比对。
      */
-    @ParameterizedTest
-    @ValueSource(ints = {2, 3, 5})
-    void isComparableCandidate_shouldReturnTrue_whenCandidateTypeIsProducibleByBff(int taskType) {
-        assertThat(FlightTaskConflicts.isComparableCandidate(window(taskType, BEGIN, END))).isTrue();
+    @Test
+    void isComparableCandidate_shouldReturnTrue_whenCandidateIsPaasTimedTask() {
+        assertThat(FlightTaskConflicts.isComparableCandidate(window(2, BEGIN, END))).isTrue();
     }
 
     /**
-     * 4/6 是平台展开出的子任务类型，BFF 的创建/编辑表单不会产出，故不做候选。
+     * PaaS 创建协议只接受 1/2，其余取值会被 BFF 直接拦截，不会成为候选。
      */
     @ParameterizedTest
-    @ValueSource(ints = {4, 6, 7})
+    @ValueSource(ints = {3, 4, 5, 6, 7})
     void isComparableCandidate_shouldReturnFalse_whenCandidateTypeIsNotProducibleByBff(int taskType) {
         assertThat(FlightTaskConflicts.isComparableCandidate(window(taskType, BEGIN, END))).isFalse();
     }
@@ -101,9 +100,93 @@ class FlightTaskConflictsTest {
         assertThat(FlightTaskConflicts.isParticipatingStatus(status)).isFalse();
     }
 
+    /**
+     * 已挂起任务不占用执行时间窗：平台 {@code CheckConflictStatuses} 不含 Suspended，
+     * 冲突在解除挂起时由平台重新校验。
+     */
+    @Test
+    void isParticipatingStatus_shouldReturnFalse_whenTaskIsSuspended() {
+        assertThat(FlightTaskConflicts.isParticipatingStatus("SUSPENDED")).isFalse();
+    }
+
+    @Test
+    void isDeviceOccupyingTask_shouldReturnFalse_whenTaskIsSuspended() {
+        assertThat(FlightTaskConflicts.isDeviceOccupyingTask(listWindow("u1", "SUSPENDED", 3, BEGIN, END)))
+                .isFalse();
+    }
+
     @Test
     void isParticipatingStatus_shouldReturnFalse_whenStatusIsNull() {
         assertThat(FlightTaskConflicts.isParticipatingStatus(null)).isFalse();
+    }
+
+    @Test
+    void isImmediateCandidate_shouldReturnTrue_whenImmediateTaskHasDeviceSn() {
+        assertThat(FlightTaskConflicts.isImmediateCandidate(window(1, 0L, 0L))).isTrue();
+    }
+
+    @Test
+    void isImmediateCandidate_shouldReturnFalse_whenCandidateIsNull() {
+        assertThat(FlightTaskConflicts.isImmediateCandidate(null)).isFalse();
+    }
+
+    @Test
+    void isImmediateCandidate_shouldReturnFalse_whenTaskIsScheduled() {
+        assertThat(FlightTaskConflicts.isImmediateCandidate(window(3, BEGIN, END))).isFalse();
+    }
+
+    @Test
+    void isImmediateCandidate_shouldReturnFalse_whenSnIsBlank() {
+        TaskWindow candidate = new TaskWindow("", "测试任务", " ", 1, 0L, 0L, 0.0);
+
+        assertThat(FlightTaskConflicts.isImmediateCandidate(candidate)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PREPARING", "QUEUED", "EXECUTING", "PAUSED"})
+    void isDeviceOccupyingTask_shouldReturnTrue_whenTaskIsInActiveFlightStatus(String status) {
+        assertThat(FlightTaskConflicts.isDeviceOccupyingTask(listWindow("u1", status, 3, BEGIN, END)))
+                .isTrue();
+    }
+
+    @Test
+    void isDeviceOccupyingTask_shouldReturnTrue_whenAnotherImmediateTaskIsCreated() {
+        assertThat(FlightTaskConflicts.isDeviceOccupyingTask(listWindow("u1", "CREATED", 1, 0L, 0L)))
+                .isTrue();
+    }
+
+    @Test
+    void isDeviceOccupyingTask_shouldReturnFalse_whenScheduledTaskIsOnlyCreated() {
+        assertThat(FlightTaskConflicts.isDeviceOccupyingTask(listWindow("u1", "CREATED", 3, BEGIN, END)))
+                .isFalse();
+    }
+
+    /**
+     * PaaS 列表把单次定时任务回显为 task_type=2（平台默认过滤掉重复父任务），
+     * 执行中的 2 是真实在飞的任务，必须视为占用设备。
+     */
+    @Test
+    void isDeviceOccupyingTask_shouldReturnTrue_whenPaasTimedTaskIsExecuting() {
+        assertThat(FlightTaskConflicts.isDeviceOccupyingTask(listWindow("u1", "EXECUTING", 2, BEGIN, END)))
+                .isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SUCCESS", "FAILED", "CANCELLED"})
+    void isDeviceOccupyingTask_shouldReturnFalse_whenTaskIsTerminal(String status) {
+        assertThat(FlightTaskConflicts.isDeviceOccupyingTask(listWindow("u1", status, 3, BEGIN, END)))
+                .isFalse();
+    }
+
+    @Test
+    void isDeviceOccupyingTask_shouldReturnFalse_whenWindowIsNull() {
+        assertThat(FlightTaskConflicts.isDeviceOccupyingTask(null)).isFalse();
+    }
+
+    @Test
+    void isDeviceOccupyingTask_shouldReturnFalse_whenStatusIsNull() {
+        assertThat(FlightTaskConflicts.isDeviceOccupyingTask(listWindow("u1", null, 3, BEGIN, END)))
+                .isFalse();
     }
 
     @Test
@@ -348,7 +431,7 @@ class FlightTaskConflictsTest {
      * 因此列表链路返回的冲突任务几乎都是这两个类型。
      */
     @ParameterizedTest
-    @ValueSource(ints = {3, 4, 5, 6})
+    @ValueSource(ints = {2, 3, 4, 5, 6})
     void findConflictedTaskUuids_shouldMarkBoth_whenExistingTypeParticipates(int taskType) {
         List<FlightTaskWindow> windows = List.of(
                 listWindow("u1", "CREATED", taskType, BEGIN, END),
@@ -359,16 +442,17 @@ class FlightTaskConflictsTest {
     }
 
     /**
-     * 已有侧的父任务类型 2（RepeatedTask）被平台有意排除在冲突比对之外 ——
-     * 重复规则本身不占用设备时间，真正参与调度的是它展开出的子任务。
+     * 回归（PaaS task_type 口径）：平台把单次定时任务回显为 2，
+     * 历史实现把 2 当作重复父任务排除，导致所有已排期定时任务都不参与冲突比对。
      */
     @Test
-    void findConflictedTaskUuids_shouldIgnoreParentTask_whenExistingTypeIsRepeatedTask() {
+    void findConflictedTaskUuids_shouldMarkBoth_whenExistingTasksArePaasTimedTasks() {
         List<FlightTaskWindow> windows = List.of(
                 listWindow("u1", "CREATED", 2, BEGIN, END),
                 listWindow("u2", "CREATED", 2, BEGIN, END));
 
-        assertThat(FlightTaskConflicts.findConflictedTaskUuids(windows)).isEmpty();
+        assertThat(FlightTaskConflicts.findConflictedTaskUuids(windows))
+                .containsExactlyInAnyOrder("u1", "u2");
     }
 
     @Test

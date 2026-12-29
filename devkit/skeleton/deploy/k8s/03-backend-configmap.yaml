@@ -15,6 +15,13 @@ data:
   FH_SKELETON_SDK_VERIFY_SSL: "true"
   # 自签 CA 路径：需把 PEM 以 ConfigMap/Secret 挂载进容器后再启用（留空则用 SDK 默认信任库）
   # FH_SKELETON_SDK_SSL_CA_PATH: /etc/fh-skeleton/fh2-ca.pem
+  # 媒体预览回源对象存储（:30802）的受信 CA：自签证书时必配，否则预览 502（PKIX path building failed）。
+  # 同样需先把 PEM 以 ConfigMap/Secret 挂载进容器；追加信任，不是关闭校验。
+  # FH_SKELETON_FEATURE_MEDIA_PROXY_TRUSTED_CERT_PATH: /etc/fh-skeleton/media-proxy-ca.pem
+  # 看板设备库使用独立 Java HTTPS 客户端，不受 FH_SKELETON_SDK_VERIFY_SSL=false 影响。
+  # 自签名网关需配置已挂载的可信 CA；未设置时回退 FH_SKELETON_SDK_SSL_CA_PATH。
+  # 若复用媒体 CA，需确认该证书也能验证平台网关；路径必须与容器内实际挂载一致。
+  # FH_SKELETON_FEATURE_DASHBOARD_INVENTORY_TRUSTED_CERT_PATH: /etc/fh-skeleton/fh2-ca.pem
   FH_CHAT_ENABLED: "false"
   # Spring AI 的 Anthropic/OpenAI 自动配置只要 starter 在 classpath 上就会实例化，
   # 即便 FH_CHAT_ENABLED=false 也要求 api-key 非空，否则启动期 Bean 创建失败。
@@ -26,3 +33,6 @@ data:
   FH_DB_USERNAME: fh_skeleton
   FH_DDL_AUTO: update
   FH_CHAT_PROVIDER: openai
+  # 主模型 / L0 轻量模型（按实际模型网关填写；使用占位值时 Chat 请求会失败）
+  FH_CHAT_MODEL: your-model-name
+  # FH_CHAT_LIGHT_MODEL: your-model-name

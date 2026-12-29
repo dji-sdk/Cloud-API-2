@@ -44,6 +44,7 @@ export interface MediaListResponse {
 /** 媒体列表查询参数。 */
 export interface MediaListParams {
   deviceSn?: string
+  flightId?: string
   fileType?: MediaFilterType
   startTime?: string
   endTime?: string

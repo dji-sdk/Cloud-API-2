@@ -28,6 +28,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +61,12 @@ public class FhConnectTool extends AbstractMcpTool {
 
     /** 同机部署默认端口。 */
     static final int DEFAULT_PORT = 30812;
+
+    /** 后端可达性探测的 TCP 连接超时（毫秒） */
+    private static final int PROBE_TIMEOUT_MS = 3000;
+
+    /** 地址中不含 scheme 时补全使用的前缀 */
+    private static final String DEFAULT_SCHEME_PREFIX = "http://";
 
     private final FlightHubProperties properties;
     private final SdkService sdkService;
@@ -104,16 +115,17 @@ public class FhConnectTool extends AbstractMcpTool {
 
     /**
      * 执行连接操作。
-     * server_address 和 port 可通过参数覆盖，access_token 和 workspace_uuid 固定从环境变量读取。
-     * 默认使用同机部署地址（http://localhost:30812），连接失败时通过 elicitation 引导用户输入。
+     * 连接参数（server_address / port / notification_server_address）只从服务端配置读取，
+     * 不接受调用方通过参数覆盖，防止 access token 随 SDK 出站被重定向到调用方指定地址。
+     * access_token 和 workspace_uuid 固定从环境变量读取。
+     * 默认使用同机部署地址（http://localhost:30812），连接失败时提示检查服务端配置。
      */
     @Override
     public Map<String, Object> execute(Map<String, Object> args) {
-        String serverAddress = getStringArg(args, "server_address", properties.getServer().getAddress());
-        int port = getIntArg(args, "port", properties.getServer().getPort());
+        String serverAddress = properties.getServer().getAddress();
+        int port = properties.getServer().getPort();
         String accessToken = properties.getAuth().getAccessToken();
         String workspaceUuid = properties.getAuth().getWorkspaceUuid();
-        String notificationServerAddress = getStringArg(args, "notification_server_address", null);
 
         // 检查已有 session（多 session 模式下仅检查当前用户/客户端）
         RequestContext reqCtx = RequestContext.current();
@@ -127,9 +139,7 @@ public class FhConnectTool extends AbstractMcpTool {
             port = DEFAULT_PORT;
         }
 
-        if (notificationServerAddress == null || notificationServerAddress.isBlank()) {
-            notificationServerAddress = deriveWebSocketUrl(serverAddress, port);
-        }
+        String notificationServerAddress = deriveWebSocketUrl(serverAddress, port);
 
         log.info("fh_connect: connecting to {}:{} workspace={} wsAddr={}",
                 serverAddress, port,
@@ -137,10 +147,12 @@ public class FhConnectTool extends AbstractMcpTool {
                 notificationServerAddress);
 
         Map<String, Object> result = doConnect(serverAddress, port, accessToken, workspaceUuid,
-                notificationServerAddress, reqCtx);
+                notificationServerAddress, reqCtx, false);
 
-        // 连接失败且使用的是默认地址 → 通过 elicitation 引导用户输入
-        if (!isSuccess(result) && isDefaultAddress(serverAddress, port)) {
+        // 连接失败且使用的是默认地址，且运行在本地 stdio 模式 → 通过 elicitation 引导用户输入。
+        // SSE 远程模式下禁止由调用方指定连接目标，避免持 SSE token 的一方重定向带凭据的出站流量。
+        if (!isSuccess(result) && isDefaultAddress(serverAddress, port)
+                && isLocalStdioRequest(reqCtx)) {
             Map<String, Object> elicitedResult = elicitAndRetry(accessToken, workspaceUuid, reqCtx);
             if (elicitedResult != null) {
                 if (!isSuccess(elicitedResult)) {
@@ -154,6 +166,17 @@ public class FhConnectTool extends AbstractMcpTool {
         }
 
         return result;
+    }
+
+    /**
+     * 判断当前请求是否来自本地 stdio 传输。
+     *
+     * <p>elicitation 仅用于本地 stdio 场景的交互式配置；SSE 远程模式下调用方不可信，
+     * 不允许其指定连接目标。此处采用 fail-closed：只有显式标记为 stdio 的请求才放行，
+     * 避免未来新增的调用路径漏设 RequestContext 时意外开放 elicitation。
+     */
+    private static boolean isLocalStdioRequest(RequestContext reqCtx) {
+        return reqCtx != null && STDIO_CLIENT_ID.equals(reqCtx.getClientId());
     }
 
     /**
@@ -199,7 +222,7 @@ public class FhConnectTool extends AbstractMcpTool {
 
         String wsUrl = deriveWebSocketUrl(newAddress, newPort);
         log.info("fh_connect: retrying with user-provided address {}:{}", newAddress, newPort);
-        return doConnect(newAddress, newPort, accessToken, workspaceUuid, wsUrl, reqCtx);
+        return doConnect(newAddress, newPort, accessToken, workspaceUuid, wsUrl, reqCtx, true);
     }
 
     /**
@@ -305,20 +328,33 @@ public class FhConnectTool extends AbstractMcpTool {
 
     /**
      * 执行 SDK 初始化并创建新 session。
+     *
+     * @param trustedLocalTarget true 表示目标地址来自本地 stdio 用户的 elicitation 输入，
+     *                           允许绕过服务端配置白名单（SSE 路径必须为 false）
      */
     private Map<String, Object> doConnect(String serverAddress, int port, String accessToken,
                                            String workspaceUuid, String notificationServerAddress,
-                                           RequestContext reqCtx) {
+                                           RequestContext reqCtx, boolean trustedLocalTarget) {
         try {
+            if (!sdkService.isMockMode() && !isBackendReachable(serverAddress, port)) {
+                return backendUnreachableResult(serverAddress, port);
+            }
+
             log.info("Initializing SDK: {} : {} ...", serverAddress, port);
             String httpAuthKey = properties.getAuth().getHttpAuthKey();
             String httpAuthValue = properties.getAuth().getHttpAuthValue();
-            long sdkSessionId = sdkService.initialize(serverAddress, port, accessToken, workspaceUuid,
-                    notificationServerAddress, httpAuthKey, httpAuthValue);
+            long sdkSessionId = trustedLocalTarget
+                    ? sdkService.initializeTrustedLocalTarget(serverAddress, port, accessToken, workspaceUuid,
+                            notificationServerAddress, httpAuthKey, httpAuthValue)
+                    : sdkService.initialize(serverAddress, port, accessToken, workspaceUuid,
+                            notificationServerAddress, httpAuthKey, httpAuthValue);
 
             if (sdkSessionId < 0) {
                 return errorResult("Connection failed",
-                        "Failed to connect to FlightHub. Check server address, port, and access token.");
+                        "Failed to initialize SDK or verify workspace access. Check FH_SERVER_ADDRESS / "
+                        + "FH_SERVER_PORT, FH_ACCESS_TOKEN, FH_HTTP_AUTH_KEY / FH_HTTP_AUTH_VALUE and the user's "
+                        + "workspace membership. See server logs for the SDK error code. Fix configuration "
+                        + "and retry; restart the container if environment variables were changed.");
             }
 
             String wsLabel = (workspaceUuid != null && workspaceUuid.length() >= 8)
@@ -343,6 +379,7 @@ public class FhConnectTool extends AbstractMcpTool {
             data.put("docks_online", 0);
             data.put("status", "ready");
             data.put("max_security_level", "L" + session.getMaxSecurityLevel());
+            appendLocalhostFallbackWarning(data, serverAddress, port);
 
             log.info("fh_connect: success, session_id={}", session.getSessionId());
             return successResultWithNextSteps(data, "Successfully connected to FlightHub. Session is ready.",
@@ -358,6 +395,77 @@ public class FhConnectTool extends AbstractMcpTool {
                     + ". Please verify server address, port, and that FH_ACCESS_TOKEN / FH_WORKSPACE_UUID"
                     + " environment variables are correctly set.");
         }
+    }
+
+    /**
+     * 探测 FlightHub 后端的 TCP 可达性。
+     *
+     * <p>必须在 SDK 初始化之前执行：后端不可达时 SDK 初始化仍可能返回成功（WebSocket 异步失败），
+     * 且 SdkService 一旦置为 initialized，后续重连会直接复用该"假活"会话，
+     * 连用户在 elicitation 中输入了正确地址也无法恢复（HYAPP-214255）。
+     *
+     * <p>地址中自带端口时以其为准；无法解析出 host 时不拦截，交由 SDK 自行处理。
+     *
+     * @param serverAddress HTTP 地址（可含 scheme 与端口）
+     * @param port          地址未携带端口时使用的端口
+     * @return true 表示可达或无法判断；false 表示 TCP 连接失败
+     */
+    boolean isBackendReachable(String serverAddress, int port) {
+        String host;
+        int effectivePort;
+        try {
+            String normalized = serverAddress.contains("://")
+                    ? serverAddress.trim() : DEFAULT_SCHEME_PREFIX + serverAddress.trim();
+            URI uri = new URI(normalized);
+            host = uri.getHost();
+            effectivePort = uri.getPort() != -1 ? uri.getPort() : port;
+        } catch (URISyntaxException e) {
+            log.warn("fh_connect: cannot parse server address, skip reachability probe: {}", e.getMessage());
+            return true;
+        }
+        if (host == null || host.isBlank()) {
+            return true;
+        }
+
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, effectivePort), PROBE_TIMEOUT_MS);
+            return true;
+        } catch (IOException e) {
+            log.warn("fh_connect: backend {}:{} unreachable: {}", host, effectivePort, e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * 构建后端不可达的错误响应，并带上最常见成因的排查指引。
+     */
+    private Map<String, Object> backendUnreachableResult(String serverAddress, int port) {
+        return errorResult("Connection failed",
+                "FlightHub backend unreachable at " + serverAddress + ":" + port + " (TCP connect failed)."
+                + " Check FH_SERVER_ADDRESS / FH_SERVER_PORT (or mount /deploy/env.map so run_server.sh"
+                + " can auto-detect them) and network connectivity from this container to the platform gateway.");
+    }
+
+    /**
+     * 连接地址回退到默认 localhost 时，在响应中追加配置缺失提示。
+     *
+     * <p>SDK 初始化在后端不可达时仍可能返回成功（WebSocket 通知通道异步失败），
+     * 导致 session 看似正常但所有工作空间级接口报 ERROR_OPERATION_FAILED。
+     * 典型诱因是私有化部署未挂载 /deploy/env.map 且未设置 FH_SERVER_ADDRESS（HYAPP-214255）。
+     *
+     * @param data    连接成功响应的 data 字段
+     * @param address 实际使用的服务器地址
+     * @param port    实际使用的端口
+     */
+    private void appendLocalhostFallbackWarning(Map<String, Object> data, String address, int port) {
+        if (!isDefaultAddress(address, port)) {
+            return;
+        }
+        log.warn("fh_connect: using default address {}:{}, FH_SERVER_ADDRESS may be missing", address, port);
+        data.put("warning", "Connected using the default address " + DEFAULT_SERVER_ADDRESS + ":" + DEFAULT_PORT
+                + ". If the FlightHub backend is not on this host, workspace-level tools will fail with"
+                + " ERROR_OPERATION_FAILED. Check that FH_SERVER_ADDRESS / FH_SERVER_PORT are set"
+                + " (or /deploy/env.map is mounted) and FH_HTTP_AUTH_KEY / FH_HTTP_AUTH_VALUE are configured.");
     }
 
     /**

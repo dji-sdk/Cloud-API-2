@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 封装 pf-device-simulator-service 的飞行状态注入与 FlightService 物理简模控制。
+ * 封装设备模拟器服务的飞行状态注入与 FlightService 物理简模控制。
  *
  * <p>覆盖 DeviceService 的 InjectState/InjectEvent/UpdateFlightState/ResetFlight，以及
  * FlightService 全部 8 个 RPC。全部为 L1，无需 confirm（均可通过 reset 类接口撤销）。

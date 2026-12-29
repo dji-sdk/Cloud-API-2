@@ -143,7 +143,7 @@ public abstract class AbstractSimTool extends AbstractMcpTool {
 
     private String buildSuggestion(SimulatorApiException e) {
         if (e.getHttpStatus() == 0) {
-            return "Check that pf-device-simulator-service is running "
+            return "Check that the device simulator service is running "
                     + "(e.g. `make run` in the simulator repo) and that FH_SIM_BASE_URL is correct.";
         }
         if (e.getHttpStatus() == 401) {

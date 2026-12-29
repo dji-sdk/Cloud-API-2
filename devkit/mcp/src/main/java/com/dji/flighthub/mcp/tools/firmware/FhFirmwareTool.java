@@ -18,6 +18,7 @@ package com.dji.flighthub.mcp.tools.firmware;
 
 import com.dji.flighthub.mcp.sdk.SdkCallbackBridge;
 import com.dji.flighthub.mcp.sdk.SdkService;
+import com.dji.flighthub.mcp.security.PathBoundary;
 import com.dji.flighthub.mcp.security.SecurityLevel;
 import com.dji.flighthub.mcp.session.SessionContext;
 import com.dji.flighthub.mcp.session.SessionManager;
@@ -51,7 +52,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
@@ -1022,7 +1022,7 @@ public class FhFirmwareTool extends AbstractMcpTool {
         // toRealPath() 解析符号链接，比 normalize() 更严格——后者仅词法归一，
         // 无法防御 /app/firmware/evil -> / 这类符号链接逃逸。
         Path allowedDir = Paths.get(firmwareUploadDir).toAbsolutePath().normalize();
-        Path resolved = resolveWithinAllowedDir(filePath, allowedDir);
+        Path resolved = PathBoundary.resolveWithinAllowedDir(filePath, allowedDir);
         if (resolved == null) {
             return errorResult(
                     "file_path must be within " + firmwareUploadDir + " directory.",
@@ -1041,27 +1041,6 @@ public class FhFirmwareTool extends AbstractMcpTool {
         return sdkService.isMockMode()
                 ? uploadInMockMode(filePath)
                 : uploadWithRealSdk(filePath);
-    }
-
-    /**
-     * 将上传路径解析为允许目录内的绝对真实路径。
-     *
-     * <p>优先用 {@link Path#toRealPath()} 解析符号链接；若文件尚不存在（如 mock 模式下
-     * 仅校验路径合法性），回退到词法归一并校验边界。两者都不在允许目录内则返回 null。
-     *
-     * @param filePath  原始文件路径
-     * @param allowedDir 允许上传的目录（已归一化的绝对路径）
-     * @return 允许目录内的解析路径，越界则返回 null
-     */
-    private Path resolveWithinAllowedDir(String filePath, Path allowedDir) {
-        Path resolved;
-        try {
-            resolved = Paths.get(filePath).toRealPath();
-        } catch (IOException e) {
-            // 文件不存在或不可访问：回退到词法归一，真实读取错误交给后续 SDK 调用返回。
-            resolved = Paths.get(filePath).normalize().toAbsolutePath();
-        }
-        return resolved.startsWith(allowedDir) ? resolved : null;
     }
 
     private Map<String, Object> uploadInMockMode(String filePath) {

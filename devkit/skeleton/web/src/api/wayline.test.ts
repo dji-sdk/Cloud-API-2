@@ -189,6 +189,8 @@ describe('wayline api (mock mode)', () => {
         name: n,
         droneType: 'M350',
         payloadType: 'L2',
+        droneTypeKey: '0-89-0',
+        payloadTypeKey: '1-84-0',
         waylineType: '航点航线',
         updatedAt: 1788232586,
       }))

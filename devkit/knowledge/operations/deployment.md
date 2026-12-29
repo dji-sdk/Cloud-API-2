@@ -74,14 +74,14 @@ devkit 包含两个独立可部署的服务（MCP Server + Skeleton BFF），通
 
 ### 3.2 私有 SDK JAR
 
-`libs/{amd64,arm64}/flight-hub-sdk-3.3.7.jar` 不在 Maven Central。本地 `mvn package` 前每台机器需手动安装一次（两个 Dockerfile 已内置），按本机架构选包：
+`libs/{amd64,arm64}/flight-hub-sdk-3.4.0.jar` 不在 Maven Central。本地 `mvn package` 前每台机器需手动安装一次（两个 Dockerfile 已内置），按本机架构选包：
 
 ```bash
 mvn install:install-file \
-  -Dfile=libs/amd64/flight-hub-sdk-3.3.7.jar \
+  -Dfile=libs/amd64/flight-hub-sdk-3.4.0.jar \
   -DgroupId=com.dji.flighthubsdk \
   -DartifactId=flight-hub-sdk \
-  -Dversion=3.3.7 \
+  -Dversion=3.4.0 \
   -Dpackaging=jar \
   --settings config/settings.xml
 ```

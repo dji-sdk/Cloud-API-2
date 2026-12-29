@@ -19,18 +19,20 @@ import { ref, provide } from 'vue'
 import FlightAreaPanel from '@/components/flight-area/FlightAreaPanel.vue'
 import FlightAreaMap from '@/components/flight-area/FlightAreaMap.vue'
 import FlightAreaDrawTools from '@/components/flight-area/FlightAreaDrawTools.vue'
+import FlightAreaDrawHint from '@/components/flight-area/FlightAreaDrawHint.vue'
 import FlightAreaCreateDialog from '@/components/flight-area/FlightAreaCreateDialog.vue'
 import { useFlightAreaMap, FLIGHT_AREA_MAP_KEY } from '@/composables/useFlightAreaMap'
 import type { FlightAreaType, DrawnGeometry } from '@/types/flightArea'
+import type { DrawShape } from '@/composables/useFlightAreaDraw'
 
 const map = useFlightAreaMap('flight-area-map')
 provide(FLIGHT_AREA_MAP_KEY, map)
-const { enterDrawMode, cancelDraw } = map
+const { enterDrawMode, cancelDraw, drawingShape, drawPointCount } = map
 
 /** 待命名的绘制结果（非空即弹框打开） */
 const drawState = ref<{ type: FlightAreaType; geometry: DrawnGeometry } | null>(null)
 
-function handleDraw(type: FlightAreaType, shape: 'polygon' | 'circle'): void {
+function handleDraw(type: FlightAreaType, shape: DrawShape): void {
   enterDrawMode(shape, (geometry: DrawnGeometry) => {
     drawState.value = { type, geometry }
   })
@@ -52,6 +54,11 @@ function handleCancelDialog(): void {
     <div class="map-container">
       <FlightAreaMap />
       <FlightAreaDrawTools @draw="handleDraw" />
+      <FlightAreaDrawHint
+        :shape="drawingShape"
+        :point-count="drawPointCount"
+        @cancel="cancelDraw"
+      />
     </div>
     <FlightAreaCreateDialog
       v-if="drawState"

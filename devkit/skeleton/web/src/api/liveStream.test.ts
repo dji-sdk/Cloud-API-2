@@ -125,6 +125,67 @@ describe('fetchOnlineDevices', () => {
     expect(result[0].drone?.sn).toBe('drone-1')
   })
 
+  it('shouldMarkDockOnline_whenNormalTopologyDockOnline', async () => {
+    const dock = make({ sn: 'dock-1', deviceClass: 'dock', deviceType: 'DOCK', online: true })
+    authFetchMock.mockResolvedValue(okJson([dock]))
+
+    const result = await fetchOnlineDevices()
+
+    expect(result[0].dock.online).toBe(true)
+  })
+
+  it('shouldMarkDockAndBaseStationStatusIndependently_when340Topology', async () => {
+    // 340 拓扑：基站为在线的顶层根，挂在其下的机场自身可能离线，两者状态必须各自独立
+    const dock = make({ sn: 'DOCK-340', deviceClass: 'dock', deviceType: 'DOCK', online: false })
+    const baseStation = make({
+      sn: 'BS-340',
+      deviceClass: 'base_station',
+      deviceType: 'DOCK',
+      online: true,
+      childDevices: [dock],
+    })
+    authFetchMock.mockResolvedValue(okJson([baseStation]))
+
+    const result = await fetchOnlineDevices()
+
+    expect(result[0].baseStation?.online).toBe(true)
+    expect(result[0].dock.online).toBe(false)
+  })
+
+  it('shouldMarkDroneOnline_whenDroneOnline', async () => {
+    const drone = make({ sn: 'drone-1', deviceClass: 'drone', deviceType: 'DRONE', online: true })
+    const dock = make({
+      sn: 'dock-1',
+      deviceClass: 'dock',
+      deviceType: 'DOCK',
+      childDevices: [drone],
+    })
+    authFetchMock.mockResolvedValue(okJson([dock]))
+
+    const result = await fetchOnlineDevices()
+
+    expect(result[0].drone?.online).toBe(true)
+  })
+
+  it('shouldMarkDroneOffline_whenDroneOfflineButDockOnline', async () => {
+    // 机场在线、飞机离线：飞机必须仍出现在卡片里，且标记为离线，不能被当成在线展示
+    const drone = make({ sn: 'drone-1', deviceClass: 'drone', deviceType: 'DRONE', online: false })
+    const dock = make({
+      sn: 'dock-1',
+      deviceClass: 'dock',
+      deviceType: 'DOCK',
+      online: true,
+      childDevices: [drone],
+    })
+    authFetchMock.mockResolvedValue(okJson([dock]))
+
+    const result = await fetchOnlineDevices()
+
+    expect(result).toHaveLength(1)
+    expect(result[0].drone?.sn).toBe('drone-1')
+    expect(result[0].drone?.online).toBe(false)
+  })
+
   it('shouldSkipOfflineDock_whenFiltering', async () => {
     const offline = make({ sn: 'dock-off', deviceClass: 'dock', deviceType: 'DOCK', online: false })
     const online = make({ sn: 'dock-on', deviceClass: 'dock', deviceType: 'DOCK', online: true })

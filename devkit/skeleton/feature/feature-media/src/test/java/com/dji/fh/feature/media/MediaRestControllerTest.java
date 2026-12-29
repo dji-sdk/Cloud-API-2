@@ -16,6 +16,11 @@
 
 package com.dji.fh.feature.media;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -24,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -37,7 +42,7 @@ class MediaRestControllerTest {
 
         @Bean
         MediaService mediaService() {
-            return new MediaService(new MediaProperties(50, 500, true, ""));
+            return spy(new MediaService(new MediaProperties(50, 500, true, "")));
         }
 
         @Bean
@@ -48,6 +53,9 @@ class MediaRestControllerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private MediaService mediaService;
 
     @Test
     void listMedia_shouldReturn200WithEmptyFiles() throws Exception {
@@ -64,6 +72,18 @@ class MediaRestControllerTest {
         mvc.perform(get("/api/v1/media").param("file_type", "photo"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.files").isEmpty());
+    }
+
+    @Test
+    void listMedia_shouldPassFlightIdToService() throws Exception {
+        mvc.perform(get("/api/v1/media").param("flight_id", "flight-001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.files").isEmpty());
+
+        // 断言 flight_id 被原样透传到 service 层（而非仅被 Spring 绑定后丢弃）。
+        // 用精确参数匹配，避免与其他用例（flightId 为 null）的调用混淆。
+        verify(mediaService, times(1)).listFiles(
+                isNull(), eq("flight-001"), eq("all"), isNull(), isNull(), eq(0), eq(50));
     }
 
     @Test

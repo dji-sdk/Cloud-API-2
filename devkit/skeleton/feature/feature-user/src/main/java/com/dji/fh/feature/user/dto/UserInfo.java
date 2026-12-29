@@ -16,8 +16,6 @@
 
 package com.dji.fh.feature.user.dto;
 
-import java.time.LocalDateTime;
-
 /**
  * 用户信息 DTO（不含敏感字段）。
  *
@@ -28,7 +26,7 @@ import java.time.LocalDateTime;
  * @param email         邮箱
  * @param emailVerified 邮箱是否已验证
  * @param status        审核状态（pending / approved / rejected）
- * @param createdAt     注册时间
+ * @param createdAt     注册时间（Unix 秒），可能为 null
  * @author DJI DevKit Team
  */
 public record UserInfo(
@@ -39,6 +37,6 @@ public record UserInfo(
         String email,
         boolean emailVerified,
         String status,
-        LocalDateTime createdAt
+        Long createdAt
 ) {
 }

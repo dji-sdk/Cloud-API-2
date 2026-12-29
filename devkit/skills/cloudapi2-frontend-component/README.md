@@ -48,6 +48,12 @@ cp -r skills/cloudapi2-frontend-component .github/skills/
 - loadCockpit、loadDevice、loadDeviceWindow、loadFlightPath
 - initConfig、frontHost/serverHost/wssHost
 - useFH2、ensureFH2Init、CockpitView、useSDKLoader
+- FH2.loadMap、FH2 地图微应用
+
+## 不触发
+
+- 独立地图组件 `MapView` / `map-sdk/index.js` / `plugins.doodle` / `plugins.flightArea` → `cloudapi2-map-frontend`
+- 后端 Java SDK 调用 / 飞行区下发 → `cloudapi2-map` / `cloudapi2-sdk-core`
 
 > `fh2.d.ts` 里确实声明了 `FH2.loadWaylineView(domId, params)` + `FH2.destroyPaasView()`（paas.js 模式的航线预览），但目前唯一可核查的真实前端项目（skeleton/web）并未使用它，而是复用 `WaylineEditor` 实例调 `editor.render('edit', ...)` 实现预览；独立的 `window.WaylineView` 类在该项目里也查无实据。两种方案孰优孰劣/是否已废弃，请向平台方确认后再选用，不要凭本文档断言其中一个"已删除"（详见 `references/wayline-view.md`）。
 

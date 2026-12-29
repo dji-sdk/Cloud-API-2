@@ -30,18 +30,18 @@ function isMockEnabled(): boolean {
 const MOCK_DEVICES: LiveDeviceInfo[] = [
   {
     name: '机场-001',
-    dock: { model: 'DJI Dock 2', sn: 'MOCK_DOCK_0001' },
-    drone: { model: 'Matrice 3D', sn: 'MOCK_DRONE_0002' },
+    dock: { model: 'DJI Dock 2', sn: 'MOCK_DOCK_0001', online: true },
+    drone: { model: 'Matrice 3D', sn: 'MOCK_DRONE_0002', online: true },
   },
   {
     name: '机场-002',
-    dock: { model: 'DJI Dock 2', sn: 'MOCK_DOCK_0002' },
-    drone: { model: 'Matrice 3D', sn: 'MOCK_DRONE_0003' },
+    dock: { model: 'DJI Dock 2', sn: 'MOCK_DOCK_0002', online: true },
+    drone: { model: 'Matrice 3D', sn: 'MOCK_DRONE_0003', online: true },
   },
   {
     name: '机场-003',
-    dock: { model: 'DJI Dock', sn: '7XYZM430010003' },
-    drone: { model: 'Matrice 30T', sn: '1581F5HKC230003' },
+    dock: { model: 'DJI Dock', sn: '7XYZM430010003', online: true },
+    drone: { model: 'Matrice 30T', sn: '1581F5HKC230003', online: false },
   },
 ]
 
@@ -81,16 +81,19 @@ export async function fetchOnlineDevices(): Promise<LiveDeviceInfo[]> {
           ? {
               model: baseStation.model ?? 'Unknown',
               sn: baseStation.sn,
+              online: baseStation.online,
             }
           : undefined,
         dock: {
           model: dock.model ?? 'Unknown',
           sn: dock.sn,
+          online: dock.online,
         },
         drone: drone
           ? {
               model: drone.model ?? 'Unknown',
               sn: drone.sn,
+              online: drone.online,
             }
           : undefined,
       }

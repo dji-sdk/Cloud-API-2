@@ -25,7 +25,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -74,6 +77,42 @@ class StdioTransportProtocolTest {
     private Map<String, Object> invokeHandleRequest(String json) throws Exception {
         Map<String, Object> request = objectMapper.readValue(json, MAP_TYPE);
         return (Map<String, Object>) handleRequestMethod.invoke(transport, request);
+    }
+
+    @Test
+    void toolsCall_shouldReturnErrorResponse_whenToolThrowsLinkageError() throws Exception {
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        PrintStream captureStream = new PrintStream(captured, true, StandardCharsets.UTF_8);
+        McpToolRegistry registry = new McpToolRegistry();
+        registry.register(Map.of("name", "boom_tool", "description", "throws LinkageError"),
+                args -> {
+                    throw new NoSuchMethodError("SwigDirector_Missing");
+                });
+        StdioTransport asyncTransport = new StdioTransport(registry, new McpPromptRegistry(),
+                objectMapper, new FlightHubProperties(), captureStream);
+
+        Method executeToolAsync = StdioTransport.class.getDeclaredMethod("executeToolAsync", Map.class);
+        executeToolAsync.setAccessible(true);
+        executeToolAsync.invoke(asyncTransport, Map.of(
+                "jsonrpc", "2.0",
+                "id", 7,
+                "method", "tools/call",
+                "params", Map.of("name", "boom_tool", "arguments", Map.of())));
+
+        String text = "";
+        long deadline = System.currentTimeMillis() + RESPONSE_TIMEOUT.toMillis();
+        while (System.currentTimeMillis() < deadline) {
+            text = captured.toString(StandardCharsets.UTF_8);
+            if (text.contains("\"id\":7")) {
+                break;
+            }
+            Thread.sleep(20);
+        }
+
+        assertTrue(text.contains("\"id\":7"),
+                "工具抛出 Error 时必须写回响应，否则客户端只能等到工具超时。实际输出: " + text);
+        assertTrue(text.contains("NoSuchMethodError"),
+                "错误信息应包含异常类型。实际输出: " + text);
     }
 
     @Test

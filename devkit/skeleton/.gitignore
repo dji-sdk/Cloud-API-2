@@ -59,3 +59,6 @@ known_hosts
 credentials.json
 secrets.yml
 secrets.yaml
+
+# fov-demo 本地 DRTC 配置（示例文件 drtc_config_node.json.example 保留在仓库）
+docker/drtc_config_node.json

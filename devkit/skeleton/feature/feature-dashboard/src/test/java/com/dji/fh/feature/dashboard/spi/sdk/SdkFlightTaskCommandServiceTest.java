@@ -41,6 +41,8 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -158,7 +160,40 @@ class SdkFlightTaskCommandServiceTest {
 
         assertThatThrownBy(() -> service.pauseTask(TASK_UUID))
                 .isInstanceOf(SdkBridge.SdkQueryException.class)
-                .hasMessageContaining("暂停");
+                .hasMessageContaining("挂起");
+    }
+
+    /**
+     * 平台只允许挂起待执行 / 准备中的任务，其余状态返回 219015（HYAPP-201219）。
+     *
+     * <p>平台返回的英文原文不能直接透传给用户；BFF 必须转译为说明规则的中文提示。
+     * 平台报文存在有空格/无空格两种写法，均需命中。
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "task status can not update",
+            "taskstatus can not update",
+            "Task Status Can Not Update"
+    })
+    void pauseTask_shouldTranslatePlatformStatusError_whenServerReportsStatusCannotUpdate(
+            String serverMessage) {
+        stubStatusCallbackFailureWithServerMessage(serverMessage);
+
+        assertThatThrownBy(() -> service.pauseTask(TASK_UUID))
+                .isInstanceOf(SdkBridge.SdkQueryException.class)
+                .hasMessageContaining("挂起任务失败")
+                .hasMessageContaining("待执行")
+                .hasMessageNotContaining(serverMessage);
+    }
+
+    /** 非已知平台错误必须保持原文透传，避免把未知故障误报为状态问题。 */
+    @Test
+    void pauseTask_shouldKeepServerMessage_whenItIsNotTheKnownStatusError() {
+        stubStatusCallbackFailureWithServerMessage("network unreachable");
+
+        assertThatThrownBy(() -> service.pauseTask(TASK_UUID))
+                .isInstanceOf(SdkBridge.SdkQueryException.class)
+                .hasMessageContaining("network unreachable");
     }
 
     @Test
@@ -425,6 +460,22 @@ class SdkFlightTaskCommandServiceTest {
         doAnswer(invocation -> {
             FlightHubCallback.ResultCallbackWithError cb = invocation.getArgument(2);
             cb.onResult(new FlightHubError(FlightHubSdkErrorCode.ERROR_INVALID_PARAM));
+            return null;
+        }).when(flightTaskModule).updateFlightTaskStatus(
+                anyString(), anyInt(), any(FlightHubCallback.ResultCallbackWithError.class));
+    }
+
+    /**
+     * 桩定状态更新回调：以指定平台报文的失败 error 完成回调，验证错误转译路径。
+     *
+     * @param serverMessage 平台返回的 {@code serverMessage} 原文
+     */
+    private void stubStatusCallbackFailureWithServerMessage(String serverMessage) {
+        doAnswer(invocation -> {
+            FlightHubCallback.ResultCallbackWithError cb = invocation.getArgument(2);
+            FlightHubError error = new FlightHubError(FlightHubSdkErrorCode.ERROR_INVALID_PARAM);
+            error.setServerMessage(serverMessage);
+            cb.onResult(error);
             return null;
         }).when(flightTaskModule).updateFlightTaskStatus(
                 anyString(), anyInt(), any(FlightHubCallback.ResultCallbackWithError.class));

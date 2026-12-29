@@ -21,6 +21,7 @@ import com.dji.fh.feature.terra.dto.CreatePanoramaRequest;
 import com.dji.fh.feature.terra.dto.CreateReconstructionRequest;
 import com.dji.fh.feature.terra.dto.FolderDto;
 import com.dji.fh.feature.terra.dto.ImageDto;
+import com.dji.fh.feature.terra.dto.ImageryCoverageDto;
 import com.dji.fh.feature.terra.dto.ModelDetailDto;
 import com.dji.fh.feature.terra.dto.ModelFileDto;
 import com.dji.fh.feature.terra.dto.ModelUrlDto;
@@ -134,6 +135,19 @@ public class TerraRestController {
     @GetMapping("/models/{fileId}/detail")
     public ModelDetailDto getModelDetail(@PathVariable final long fileId) {
         return terraService.getModelDetail(fileId);
+    }
+
+    /**
+     * 获取二维正射影像的瓦片覆盖范围（前端以 XYZ 影像图层加载）.
+     *
+     * @param fileId 文件 ID
+     * @return 覆盖范围；没有瓦片清单时返回 404
+     */
+    @GetMapping("/models/{fileId}/imagery")
+    public ResponseEntity<ImageryCoverageDto> getModelImagery(@PathVariable final long fileId) {
+        return terraService.getImageryCoverage(fileId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     // -- 模型删除 --

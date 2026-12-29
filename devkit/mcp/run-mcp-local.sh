@@ -5,6 +5,10 @@
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
+# 本机 stdio：KMZ 本地路径通道默认允许目录为 /tmp（与 skill 生成位置一致），
+# 代码默认的 /var/lib/flighthub/wayline-upload 是容器场景的私有目录，本机通常不存在。
+export FH_WAYLINE_UPLOAD_DIR="${FH_WAYLINE_UPLOAD_DIR:-/tmp}"
+
 exec java \
   -Xms64m -Xmx384m \
   -XX:MaxMetaspaceSize=128m \

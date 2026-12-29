@@ -46,6 +46,25 @@ fh:
         # 或保持 true 并用 ssl-ca-path 指定自签 CA（默认 true，保持安全默认）
         verify-ssl: ${FH_SKELETON_SDK_VERIFY_SSL:true}
         ssl-ca-path: ${FH_SKELETON_SDK_SSL_CA_PATH:}
+    feature:
+      dashboard:
+        # 看板资产与设备管理同源：平台设备库 HTTP 接口，不使用 SDK 设备拓扑计数。
+        inventory:
+          address: ${FH_SKELETON_SDK_ADDRESS:}
+          port: ${FH_SKELETON_SDK_PORT:443}
+          auth-header-key: ${FH_SKELETON_SDK_AUTH_HEADER_KEY:}
+          auth-header-value: ${FH_SKELETON_SDK_AUTH_HEADER_VALUE:}
+          trusted-cert-path: ${FH_SKELETON_FEATURE_DASHBOARD_INVENTORY_TRUSTED_CERT_PATH:${FH_SKELETON_SDK_SSL_CA_PATH:}}
+      terra:
+        # 模型瓦片读取：向平台网关按对象路径换取带签名的 MinIO 读取地址（直读私有桶会 403）。
+        # 复用 SDK 的网关地址与鉴权头；网关为自签名证书时，用
+        # FH_SKELETON_FEATURE_TERRA_GATEWAY_TRUSTED_CERT_PATH（缺省回退 FH_SKELETON_SDK_SSL_CA_PATH）指定 CA。
+        gateway:
+          address: ${FH_SKELETON_SDK_ADDRESS:}
+          port: ${FH_SKELETON_SDK_PORT:443}
+          auth-header-key: ${FH_SKELETON_SDK_AUTH_HEADER_KEY:}
+          auth-header-value: ${FH_SKELETON_SDK_AUTH_HEADER_VALUE:}
+          trusted-cert-path: ${FH_SKELETON_FEATURE_TERRA_GATEWAY_TRUSTED_CERT_PATH:${FH_SKELETON_SDK_SSL_CA_PATH:}}
 
 # sdk profile 下的日志级别
 logging:

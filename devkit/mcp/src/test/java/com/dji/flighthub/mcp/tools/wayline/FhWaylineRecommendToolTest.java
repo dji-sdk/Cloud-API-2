@@ -38,7 +38,7 @@ import static org.mockito.Mockito.when;
  */
 class FhWaylineRecommendToolTest {
 
-    private static final String DOCK_SN = "AIRPORT-7CQDKR1020003V";
+    private static final String DOCK_SN = "AIRPORT-XXXXXXXXXXXX";
 
     private SessionManager sessionManager;
     private FhWaylineRecommendTool tool;

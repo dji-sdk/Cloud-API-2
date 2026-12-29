@@ -16,6 +16,7 @@
 
 import { ref, onBeforeUnmount } from 'vue'
 import { useFH2Config } from './useFH2Config'
+import { buildSdkAuth } from '@/utils/sdkAuth'
 import { formatPaasResourceErrorMessage } from '@/utils/paasMessages'
 import type {
   DjiLivePlayerInstance,
@@ -98,12 +99,7 @@ export function useLivePlayer() {
       const initOptions: LivePlayerInitOptions = {
         assetHost: cfg.address,
         serverUrl: cfg.baseUrl,
-        auth: {
-          authKeys: ['X-User-Token', 'X-Auth-Token'],
-          headers: () => ({
-            'X-User-Token': localStorage.getItem('x-user-token') ?? '',
-          }),
-        },
+        auth: buildSdkAuth(cfg.sdkAuthKey, cfg.sdkAuthValue),
         debug: true,
         locale: 'zh-CN',
       }

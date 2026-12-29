@@ -91,14 +91,20 @@ export interface LiveDeviceInfo {
   baseStation?: {
     model: string
     sn: string
+    /** 基站自身是否在线 */
+    online: boolean
   }
   dock: {
     model: string
     sn: string
+    /** 机场自身是否在线（340 拓扑下机场挂在基站下，可能与基站状态不一致） */
+    online: boolean
   }
   drone?: {
     model: string
     sn: string
+    /** 飞行器自身是否在线（机场在线时飞机可能离线，面板需据此区分展示） */
+    online: boolean
   }
 }
 

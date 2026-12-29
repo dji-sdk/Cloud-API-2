@@ -23,6 +23,11 @@
   violation: SDK 执行时 window.FH2 为 undefined，prepend 崩溃
   level: critical
 
+- id: paas-js-fh2-attr-domcontentloaded
+  rule: 加载 paas.js 必须满足两点：① script 标签带 fh2 属性（paas.js 靠 script[hasAttribute("fh2")] 反推前端 base 路径，再拼接 paas-core/Cesium/paas.css）；② 若在 DOMContentLoaded 之后动态插入，onload 后必须补发一次 DOMContentLoaded（paas.js 仅在该事件回调里注入 paas-core.js）。解析期 document.write 方式天然满足两点
+  violation: paas.js 加载成功但 window.FH2 永远不出现（30s 超时）；或 paas-core.*.js / Cesium-* / paas.css 按当前页面 origin 请求全部 404
+  level: critical
+
 - id: no-file-protocol
   rule: 页面必须通过 HTTP/HTTPS 服务访问，不支持 file:// 协议
   violation: paas.js 内部 HTTP 请求加载 WASM/微应用资源全部跨域失败
@@ -139,5 +144,10 @@
 - id: self-contained-sdk-cesium-sync-load
   rule: 自包含 SDK（WaylineEditor / WaylineView / FlyDataReplay）必须先同步加载 Cesium.js（无 defer/async），再 defer 加载 SDK 自身的 index.js
   violation: SDK 初始化时 window.Cesium 未就绪，地图初始化失败（错误码 6002/6003）
+  level: critical
+
+- id: wayline-overlay-pointer-events
+  rule: 航线编辑器/预览的全屏覆盖层容器（#wayline-app-container / #wayline-view-container）必须保持 pointer-events: none，且不得给内层挂载节点（#uranus-wayline-app 等）或其后代补 pointer-events: auto。pointer-events 可继承，容器设 none 即可整层穿透；SDK 会自行给工具栏（wayline-edit-sdk/index.css 中的 .map-action-container / .map-switch 等，类名随版本可能变化）开 initial
+  violation: 覆盖层变成事件黑洞，Cesium canvas 收不到鼠标事件——能新建航线（对话框流程），但不能编辑航线、不能点地图设置起飞点/航点；不抛 5001/6000 等错误码，Console 无报错，极难定位
   level: critical
 

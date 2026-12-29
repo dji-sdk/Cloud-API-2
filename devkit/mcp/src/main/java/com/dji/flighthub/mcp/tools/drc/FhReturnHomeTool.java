@@ -36,7 +36,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * fh_return_home — 命令无人机返航（飞回起飞点或机巢），或取消正在进行中的返航。
- * 返航使用管理通道，不需要 DRC 链路，只需持有飞行控制权。
+ * 机场托管设备返航走 HTTP 管理通道，不需要 DRC 链路，也不抢占飞行控制权。
  *
  * <p>安全等级：L2（需要 confirm=true）
  *
@@ -110,7 +110,7 @@ public class FhReturnHomeTool extends AbstractMcpTool {
         def.put("description",
                 "Command drone to return home (fly back to takeoff point or dock). "
                         + "Can also cancel an in-progress return. "
-                        + "Prerequisites: fh_control_acquire (DRC link not required).");
+                        + "Prerequisites: confirm only (no control authority or DRC link required).");
 
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
@@ -142,7 +142,7 @@ public class FhReturnHomeTool extends AbstractMcpTool {
 
     /**
      * 执行返航操作。
-     * 前置条件：持有控制权 + confirm。安全等级 L2。
+     * 前置条件：confirm。机场托管返航不抢控、不建立 DRC 链路。安全等级 L2。
      *
      * @param args 输入参数
      * @return 执行结果
@@ -187,8 +187,7 @@ public class FhReturnHomeTool extends AbstractMcpTool {
         }
 
         // 5. dry_run 模式：参数校验通过，返回预览（无需 confirm）
-        //    必须在 ensureControlAuthority 之前返回，保证干跑不抢控；
-        //    因此预览中的前置条件只列已实际检查的项，不能声明 control_acquired
+        //    预览中的前置条件只列已实际检查的项，不能声明 control_acquired
         if (isDryRun(args)) {
             return dryRunResult(
                     "Would execute return-home '" + action + "' on drone " + droneSn,
@@ -198,20 +197,12 @@ public class FhReturnHomeTool extends AbstractMcpTool {
                             getSecurityLevel(), requiresHumanConfirmation()));
         }
 
-        // 6. 确保飞行控制权（RTH 使用管理通道，无需 DRC，自动获取控制权）— 确认通过后才执行
-        Map<String, Object> controlError = ensureControlAuthority(session, droneSn, sdkService);
-        if (controlError != null) {
-            return controlError;
-        }
-
-        // 7. 人工确认已在 step 4 完成
-
-        // 8. Mock 模式：直接执行
+        // 6. Mock 模式：直接执行
         if (sdkService.isMockMode()) {
             return executeInMockMode(session, droneSn, action);
         }
 
-        // 9. 真实 SDK 调用（生产路径，需要真实 SDK 环境）
+        // 7. 真实 SDK 调用（生产路径，需要真实 SDK 环境）
         return executeWithRealSdk(session, droneSn, action);
     }
 

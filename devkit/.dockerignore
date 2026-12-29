@@ -1,0 +1,69 @@
+# ============================================================
+# Docker 构建上下文白名单
+# ------------------------------------------------------------
+# 仅放行各 Dockerfile 实际 COPY/ADD 的路径，排除 .git / target /
+# node_modules 等无关大目录，避免 legacy builder 全量上传
+# 构建上下文（曾达 984MB）。
+#
+# 维护规则：新增 Dockerfile COPY 路径时，须同步在此放行。
+# ============================================================
+
+# 先排除一切
+*
+
+# ── 顶层构建元数据 ──
+!Makefile
+!.gitignore
+
+# ── config：Maven settings + Checkstyle（被 mcp/skeleton 全套 COPY）──
+!config/
+!config/**
+
+# ── libs：私有 SDK JAR（被全部 build 阶段 COPY）──
+# SDK 按 CPU 架构分两个包（版本号/坐标相同），构建时用 --build-arg SDK_ARCH=amd64|arm64 二选一
+!libs/
+!libs/amd64/
+!libs/amd64/**
+!libs/arm64/
+!libs/arm64/**
+
+# ── mcp：源码 + pom + 运行脚本 + CodeMeter deb ──
+!mcp/
+!mcp/pom.xml
+!mcp/src/
+!mcp/src/**
+!mcp/run_server.sh
+!mcp/packages/
+!mcp/packages/**
+
+# ── skeleton：BFF 源码 + pom + 运行脚本 + CodeMeter deb ──
+!skeleton/
+!skeleton/**
+
+# ── build：Makefile 在 docker build 前通过 docker cp 写入产物，
+#    runtime 阶段 COPY build/... 读取，必须保留 ──
+!build/
+!build/**
+
+# ============================================================
+# 在已放行目录内再做精细排除（这些不会被任何 Dockerfile 引用）
+# ============================================================
+
+# Maven 构建产物（容器内自行编译，无需进上下文）
+# 注：mcp/target 无需在此排除——白名单仅放行 mcp/pom.xml|mcp/src|mcp/run_server.sh|mcp/packages，
+# 从未放行 mcp/target，顶部 * 已将其排除。此处仅排除 skeleton 下被 !skeleton/** 重新放行的 target/。
+skeleton/**/target/
+skeleton/**/build/
+
+# 前端构建产物与依赖
+skeleton/web/node_modules/
+skeleton/web/dist/
+skeleton/web/build/
+
+# IDE / 日志 / 临时文件
+**/.idea/
+**/.vscode/
+**/*.iml
+**/.DS_Store
+**/logs/
+**/*.log

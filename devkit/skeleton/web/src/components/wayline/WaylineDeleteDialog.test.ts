@@ -25,6 +25,8 @@ function makeWayline(uuid: string, name = uuid): WaylineInfo {
     name,
     droneType: 'Matrice 350 RTK',
     payloadType: 'Zenmuse L2',
+    droneTypeKey: '0-89-0',
+    payloadTypeKey: '1-84-0',
     waylineType: '航点航线',
     updatedAt: 1720000000,
   }

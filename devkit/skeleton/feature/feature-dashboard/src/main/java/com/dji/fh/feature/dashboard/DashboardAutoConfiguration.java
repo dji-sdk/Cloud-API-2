@@ -16,10 +16,12 @@
 
 package com.dji.fh.feature.dashboard;
 
+import com.dji.fh.feature.dashboard.spi.AssetInventoryService;
 import com.dji.fh.feature.dashboard.spi.FlightTaskCommandService;
 import com.dji.fh.feature.dashboard.spi.FlightTaskConflictService;
 import com.dji.fh.feature.dashboard.spi.FlightTaskQueryService;
 import com.dji.fh.feature.dashboard.spi.MediaCountService;
+import com.dji.fh.feature.dashboard.spi.MockAssetInventoryService;
 import com.dji.fh.feature.dashboard.spi.MockFlightTaskCommandService;
 import com.dji.fh.feature.dashboard.spi.MockFlightTaskConflictService;
 import com.dji.fh.feature.dashboard.spi.MockFlightTaskQueryService;
@@ -32,8 +34,10 @@ import com.dji.fh.feature.dashboard.spi.PersonnelCountService;
 import com.dji.fh.feature.dashboard.spi.WaylineQueryService;
 import com.dji.fh.feature.device.DeviceStatusService;
 import com.dji.fh.feature.dashboard.spi.sdk.SdkDashboardAutoConfiguration;
+import com.dji.fh.kernel.spi.query.DeviceQueryService;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -49,6 +53,19 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @AutoConfigureAfter(SdkDashboardAutoConfiguration.class)
 public class DashboardAutoConfiguration {
+
+    /**
+     * 仅在 mock 模式或未指定模式时使用 Kernel mock 快照作为设备库。
+     *
+     * @param deviceQueryService Kernel 设备快照查询服务
+     * @return mock 设备库服务
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(name = "fh.skeleton.sdk.mode", havingValue = "mock", matchIfMissing = true)
+    public AssetInventoryService assetInventoryService(DeviceQueryService deviceQueryService) {
+        return new MockAssetInventoryService(deviceQueryService);
+    }
 
     @Bean
     @ConditionalOnMissingBean
@@ -87,10 +104,11 @@ public class DashboardAutoConfiguration {
                                              WaylineQueryService waylineQueryService,
                                              MediaCountService mediaCountService,
                                              ModelCountService modelCountService,
-                                             PersonnelCountService personnelCountService) {
+                                             PersonnelCountService personnelCountService,
+                                             AssetInventoryService assetInventoryService) {
         return new DashboardService(deviceStatusService, taskQueryService,
                 waylineQueryService, mediaCountService, modelCountService,
-                personnelCountService);
+                personnelCountService, assetInventoryService);
     }
 
     @Bean

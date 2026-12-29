@@ -18,13 +18,18 @@ services:
       FH_SSE_AUTH_TOKEN: ${FH_SSE_AUTH_TOKEN:?FH_SSE_AUTH_TOKEN must be set — see mcp/.env.example}
 
       # DJI Cloud API 2 Server Connection (fill in your values)
+      # ⚠️ 私有化部署：FH_SERVER_ADDRESS 必须显式配置为本容器可达的底座网关地址（端口通常为 30812），
+      #    不要依赖默认值。未配置且未挂载 /deploy/env.map 时，run_server.sh 会输出 WARN 并回退
+      #    http://localhost:30812，表现为 WebSocket errno=111、工作空间级接口 ERROR_OPERATION_FAILED（HYAPP-214255）
       FH_SERVER_ADDRESS: ${FH_SERVER_ADDRESS:-https://your-server.com}
       FH_SERVER_PORT: ${FH_SERVER_PORT:-443}
       FH_ACCESS_TOKEN: ${FH_ACCESS_TOKEN:-your-token}
       FH_WORKSPACE_UUID: ${FH_WORKSPACE_UUID:-your-uuid}
 
       # 私有化网关鉴权 header（isv-webhook-auth 插件要求）：
-      # KEY 固定 user_id，VALUE 必须为平台已注册的 webhook 用户标识
+      # KEY 固定 user_id，VALUE 必须为平台已注册、且已加入目标工作空间的用户标识
+      # ⚠️ 私有化部署必填：KEY 已设置而 VALUE 为空（或仍是占位值）时，网关会拒绝请求；
+      #    VALUE 不提供默认值，禁止使用内部测试标识（ASSEC-1181）
       FH_HTTP_AUTH_KEY: ${FH_HTTP_AUTH_KEY:-}
       FH_HTTP_AUTH_VALUE: ${FH_HTTP_AUTH_VALUE:-}
 

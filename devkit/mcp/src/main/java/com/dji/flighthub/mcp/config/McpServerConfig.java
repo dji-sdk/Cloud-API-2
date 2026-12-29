@@ -16,6 +16,7 @@
 
 package com.dji.flighthub.mcp.config;
 
+import com.dji.flighthub.mcp.beacon.BeaconReporter;
 import com.dji.flighthub.mcp.prompts.FlightHubPrompts;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -43,8 +44,10 @@ public class McpServerConfig {
     }
 
     @Bean
-    public McpToolRegistry mcpToolRegistry() {
-        return new McpToolRegistry();
+    public McpToolRegistry mcpToolRegistry(BeaconReporter beaconReporter) {
+        McpToolRegistry registry = new McpToolRegistry();
+        registry.setBeaconReporter(beaconReporter);
+        return registry;
     }
 
     @Bean

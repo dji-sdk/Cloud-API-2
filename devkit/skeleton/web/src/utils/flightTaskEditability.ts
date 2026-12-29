@@ -51,10 +51,9 @@ export type EditableCandidate = Pick<
  * 3. 任务类型不能是试飞任务（平台 TestFlightTask=7）
  * 4. 不能是断点续飞任务
  *
- * 注意：后端 `STATUS_MAP` 仍有损——平台状态 3 与 6 都映射为 PAUSED，
- * 而平台可编辑状态含 Suspended(6) 却不含 Paused(3)。骨架无法区分二者，
- * 因此状态维度只能保守收紧（仅放行 CREATED），不能放宽到 PAUSED——
- * 否则会把真正暂停中的任务放进编辑入口。
+ * 注意：平台可编辑状态为 Waiting(0) / Preparing(9) / Suspended(6)。后端已把平台 3 与 6
+ * 拆分为 PAUSED（飞行中暂停）/ SUSPENDED（挂起），但 BFF 编辑门禁仍只放行 CREATED，
+ * 是否对 SUSPENDED / PREPARING 开放编辑待产品确认，此处与后端保持一致，不单侧放宽。
  *
  * （状态码 9 已于 MR !355 拆分为 PREPARING，不再与 EXECUTING 混淆；但
  * Preparing(9) 同为平台可编辑状态，列表侧目前仍按「仅展示不提供操作」处理，

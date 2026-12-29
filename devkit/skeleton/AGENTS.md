@@ -4,7 +4,7 @@
 
 ## 项目简介
 
-FH Skeleton 是 DJI Cloud API 2 SDK 的集成商接入骨架项目。Spring Boot 3.4.1 + Java 17 多模块架构，feature 模块可插拔。
+FH Skeleton 是 DJI Cloud API 2 SDK 的集成商接入骨架项目。Spring Boot 4.2.1 + Java 17 多模块架构，feature 模块可插拔。
 
 ## 快速上下文
 
@@ -27,6 +27,13 @@ FH Skeleton 是 DJI Cloud API 2 SDK 的集成商接入骨架项目。Spring Boot
 2. `skeleton/pom.xml` — 在 `<modules>` 中添加 `<module>feature/feature-xxx</module>`
 3. `skeleton/feature/feature-xxx/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` — 注册 AutoConfiguration 全限定类名
 4. `skeleton/app/fh-skeleton-app/pom.xml` — 在 `<dependencies>` 中添加该 feature 模块依赖
+
+## fov-demo 模块
+
+- 后端：`feature/feature-fov-demo`，包名 `com.dji.fh.feature.fovdemo`
+- 仅在 `fh.skeleton.sdk.mode=sdk` 时装配；mock 模式不加载
+- API 前缀：`/api/fov-demo/v1`，REST 需要 JWT，WS 使用 `?token=`
+- 前端：`fov-demo-web`，构建产物部署到 `/fov-demo/`
 
 ## 可用的 KernelEvent
 

@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useOfflineMapStore } from '@/stores/offlineMap'
+import { formatDateTime } from '@/utils/format'
 
 const store = useOfflineMapStore()
 
@@ -27,10 +28,6 @@ onMounted(() => {
 onUnmounted(() => {
   store.stopPolling()
 })
-
-function formatTime(ts: number): string {
-  return new Date(ts * 1000).toLocaleString('zh-CN')
-}
 
 const isUpdating = computed(() =>
   store.updateStatus === 'WAITING' || store.updateStatus === 'PROCESSING',
@@ -72,7 +69,7 @@ const progressBarClass = computed(() => ({
         </div>
 
         <div class="card-meta">
-          更新时间: {{ formatTime(store.modelInfo.updateTime) }}
+          更新时间: {{ formatDateTime(store.modelInfo.updateTime) }}
         </div>
 
         <div class="card-version">

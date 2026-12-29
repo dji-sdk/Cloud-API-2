@@ -233,7 +233,8 @@ try {
     <div id="real-time-app-container"></div>
   </div>
 
-  <script src="http://[部署地址]/paasjs-demo/paas.js"></script>
+  <!-- paas.js 必须带 fh2 属性，否则它注入的 paas-core/Cesium/paas.css 会按当前页面 origin 请求全部 404 -->
+  <script src="http://[部署地址]/paas.js" fh2></script>
   <script>
     var auth = {
       authKeys: ['X-User-Token'],
@@ -242,27 +243,49 @@ try {
       },
     }
 
-    // 1. FH2 初始化
-    window.FH2.initConfig({
-      serverUrl: 'http://YOUR_SERVER:30812',
-      wssUrl: 'ws://YOUR_SERVER:30812/openapi/v0.9/notification/ws/v1/notifications',
-      hostUrl: 'http://YOUR_SERVER',
-    })
-    window.FH2.initNotifyCenter(
-      'ws://YOUR_SERVER:30812/openapi/v0.9/notification/ws/v1/notifications',
-      auth
-    )
-    window.FH2.loadMap('http://YOUR_SERVER:30812', auth)
+    // 1. 等待 window.FH2 就绪
+    //    paas.js 虽在解析期同步插入（带 fh2），但真正的 paas-core.js 要等
+    //    DOMContentLoaded 后才注入，window.FH2 随之出现，必须轮询等待
+    function waitForFH2(timeout) {
+      timeout = timeout || 30000
+      return new Promise(function (resolve, reject) {
+        if (window.FH2) { resolve(); return }
+        var start = Date.now()
+        var timer = setInterval(function () {
+          if (window.FH2) {
+            clearInterval(timer)
+            resolve()
+          } else if (Date.now() - start > timeout) {
+            clearInterval(timer)
+            reject(new Error('window.FH2 未就绪：请检查 paas.js 是否带 fh2 属性且地址可访问'))
+          }
+        }, 100)
+      })
+    }
 
-    // 2. 加载设备小窗
-    async function loadWindows() {
+    async function bootstrap() {
+      await waitForFH2(30000)
+
+      // 2. FH2 初始化（必须在 window.FH2 就绪之后）
+      window.FH2.initConfig({
+        serverUrl: 'http://YOUR_SERVER:30812',
+        wssUrl: 'ws://YOUR_SERVER:30812/openapi/v0.9/notification/ws/v1/notifications',
+        hostUrl: 'http://YOUR_SERVER',
+      })
+      window.FH2.initNotifyCenter(
+        'ws://YOUR_SERVER:30812/openapi/v0.9/notification/ws/v1/notifications',
+        auth
+      )
+      window.FH2.loadMap('http://YOUR_SERVER:30812', auth)
+
+      // 3. 加载设备小窗
       try {
         var windows = await window.FH2.loadDeviceWindow('real-time-app-container', {
           devices: 'DOCK-SN-001,DOCK-SN-002',
           map: true,
         })
 
-        // 3. 设置实例信息
+        // 4. 设置实例信息
         windows.forEach(function (win) {
           win.setTask({ status: '待命', label: '--' })
           win.setHmsUrl('https://example.com/#/hms')
@@ -282,16 +305,18 @@ try {
       }
     }
 
-    loadWindows()
+    bootstrap().catch(function (err) {
+      console.error('[FH2] 初始化失败:', err)
+    })
 
-    // 4. 动态更新设备
+    // 5. 动态更新设备
     function switchDevices(snString) {
-      window.FH2.updateDeviceWindow({ devices: snString })
+      window.FH2 && window.FH2.updateDeviceWindow({ devices: snString })
     }
 
-    // 5. 页面卸载时销毁
+    // 6. 页面卸载时销毁
     window.addEventListener('beforeunload', function () {
-      window.FH2.destroyDeviceWindow()
+      window.FH2 && window.FH2.destroyDeviceWindow()
     })
   </script>
 </body>

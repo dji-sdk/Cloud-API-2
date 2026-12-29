@@ -33,7 +33,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * FhDockControlTool 单元测试。
- * 覆盖 session 校验、参数校验、confirm 缺失和 dock 不存在。
+ * 覆盖 session 校验、参数校验、confirm 缺失、dock 不存在，
+ * 以及调试模式专属动作（舱盖 / 充断电）被拦截并引导到 fh_device_debug 的路由纠正。
  *
  * @author DJI FlightHub SDK Team
  */
@@ -180,7 +181,7 @@ class FhDockControlToolTest {
 
         Map<String, Object> args = new HashMap<>();
         args.put("dock_sn", DOCK_SN);
-        args.put("action", "cover_open");
+        args.put("action", "light_on");
 
         Map<String, Object> result = dockControlTool.execute(args);
 
@@ -194,7 +195,7 @@ class FhDockControlToolTest {
 
         Map<String, Object> args = new HashMap<>();
         args.put("dock_sn", DOCK_SN);
-        args.put("action", "cover_close");
+        args.put("action", "light_off");
         args.put("confirm", false);
 
         Map<String, Object> result = dockControlTool.execute(args);
@@ -210,13 +211,105 @@ class FhDockControlToolTest {
 
         Map<String, Object> args = new HashMap<>();
         args.put("dock_sn", DOCK_SN);
-        args.put("action", "cover_open");
+        args.put("action", "light_on");
         args.put("confirm", true);
 
         Map<String, Object> result = dockControlTool.execute(args);
 
         assertEquals(false, result.get("success"));
         assertTrue(result.get("error_message").toString().contains("Dock not found"));
+    }
+
+    @Test
+    void execute_shouldGuideToDeviceDebug_whenCoverOpen() {
+        assertDebugOnlyHintRedirectsToDebugChain("cover_open", "open_cover");
+    }
+
+    @Test
+    void execute_shouldGuideToDeviceDebug_whenCoverClose() {
+        assertDebugOnlyHintRedirectsToDebugChain("cover_close", "close_cover");
+    }
+
+    @Test
+    void execute_shouldGuideToDeviceDebug_whenChargeStart() {
+        assertDebugOnlyHintRedirectsToDebugChain("charge_start", "open_charge");
+    }
+
+    @Test
+    void execute_shouldGuideToDeviceDebug_whenChargeStop() {
+        assertDebugOnlyHintRedirectsToDebugChain("charge_stop", "close_charge");
+    }
+
+    @Test
+    void execute_shouldRejectDebugOnlyAction_whenDryRun() {
+        // 调试专属动作必须在 dry_run 之前拦截，否则 dry_run 会把非法动作包装成"可执行"
+        sessionManager.createSession("uuid", "ws");
+
+        Map<String, Object> args = new HashMap<>();
+        args.put("dock_sn", DOCK_SN);
+        args.put("action", "cover_open");
+        args.put("confirm", true);
+        args.put("dry_run", true);
+
+        Map<String, Object> result = dockControlTool.execute(args);
+
+        assertEquals(false, result.get("success"));
+        assertTrue(result.get("error_message").toString().contains("debug-mode only"));
+    }
+
+    /**
+     * 校验调试专属动作被拒绝，且 next_steps 给出去往 fh_device_debug 的完整链路。
+     *
+     * @param dockAction  被拒绝的 fh_dock_control 动作名
+     * @param debugAction 期望映射到的 fh_device_debug 动作名
+     */
+    @SuppressWarnings("unchecked")
+    private void assertDebugOnlyHintRedirectsToDebugChain(String dockAction, String debugAction) {
+        sessionManager.createSession("uuid", "ws");
+
+        Map<String, Object> args = new HashMap<>();
+        args.put("dock_sn", DOCK_SN);
+        args.put("action", dockAction);
+        args.put("confirm", true);
+
+        Map<String, Object> result = dockControlTool.execute(args);
+
+        assertEquals(false, result.get("success"));
+        assertTrue(result.get("error_message").toString().contains("'" + dockAction + "' is debug-mode only"));
+        assertNotNull(result.get("hint"));
+        assertTrue(result.get("hint").toString().contains("fh_device_debug"));
+
+        List<Map<String, Object>> nextSteps = (List<Map<String, Object>>) result.get("next_steps");
+        assertNotNull(nextSteps);
+        assertEquals(3, nextSteps.size());
+
+        Map<String, Object> openDebugStep = nextSteps.get(0);
+        assertEquals("fh_device_debug", openDebugStep.get("tool"));
+        assertEquals("open_debug", ((Map<String, Object>) openDebugStep.get("params_hint")).get("action"));
+        assertParamsHintUsesDeviceSn(openDebugStep);
+
+        Map<String, Object> operationStep = nextSteps.get(1);
+        assertEquals("fh_device_debug", operationStep.get("tool"));
+        assertEquals(debugAction, ((Map<String, Object>) operationStep.get("params_hint")).get("action"));
+        assertParamsHintUsesDeviceSn(operationStep);
+
+        Map<String, Object> closeDebugStep = nextSteps.get(2);
+        assertEquals("fh_device_debug", closeDebugStep.get("tool"));
+        assertEquals("close_debug", ((Map<String, Object>) closeDebugStep.get("params_hint")).get("action"));
+        assertParamsHintUsesDeviceSn(closeDebugStep);
+    }
+
+    /**
+     * 校验 params_hint 用 {@code device_sn} 承载机场 SN——fh_device_debug 无 dock_sn 别名，
+     * 用错键名会让 AI 照着 hint 调用时直接报缺 device_sn。
+     *
+     * @param step 单条 next_step
+     */
+    @SuppressWarnings("unchecked")
+    private void assertParamsHintUsesDeviceSn(Map<String, Object> step) {
+        Map<String, Object> paramsHint = (Map<String, Object>) step.get("params_hint");
+        assertTrue(paramsHint.containsKey("device_sn"), "params_hint must use device_sn for fh_device_debug");
+        assertFalse(paramsHint.containsKey("dock_sn"), "fh_device_debug has no dock_sn parameter");
     }
 
     @Test

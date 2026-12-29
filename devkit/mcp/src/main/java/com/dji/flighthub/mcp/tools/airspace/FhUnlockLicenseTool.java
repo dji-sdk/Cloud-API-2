@@ -18,6 +18,7 @@ package com.dji.flighthub.mcp.tools.airspace;
 
 import com.dji.flighthub.mcp.sdk.SdkCallbackBridge;
 import com.dji.flighthub.mcp.sdk.SdkService;
+import com.dji.flighthub.mcp.security.PathBoundary;
 import com.dji.flighthub.mcp.security.SecurityLevel;
 import com.dji.flighthub.mcp.session.SessionContext;
 import com.dji.flighthub.mcp.session.SessionManager;
@@ -33,8 +34,11 @@ import com.dji.flighthubsdk.bean.QueryDeviceUnlockLicenseListParam;
 import com.dji.flighthubsdk.bean.SwitchUnlockLicenseParam;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
@@ -91,6 +95,15 @@ public class FhUnlockLicenseTool extends AbstractMcpTool {
             "clear", SecurityLevel.FLIGHT  // L2：不可逆清除
     );
 
+    /** 允许上传的解锁证书目录环境变量名（覆盖默认目录，便于本地/容器化部署与测试） */
+    private static final String ENV_UNLOCK_LICENSE_UPLOAD_DIR = "FH_UNLOCK_LICENSE_UPLOAD_DIR";
+
+    /** 允许上传的解锁证书目录默认值（容器内挂载路径） */
+    private static final String DEFAULT_UNLOCK_LICENSE_UPLOAD_DIR = "/app/unlock-license";
+
+    /** 允许上传的解锁证书目录（构造时从环境变量读取，运行期间不变） */
+    private final String unlockLicenseUploadDir;
+
     private final SdkService sdkService;
 
     /**
@@ -99,9 +112,26 @@ public class FhUnlockLicenseTool extends AbstractMcpTool {
      * @param sessionManager session 管理器
      * @param sdkService     SDK 服务
      */
+    @Autowired
     public FhUnlockLicenseTool(SessionManager sessionManager, SdkService sdkService) {
         super(sessionManager);
         this.sdkService = sdkService;
+        this.unlockLicenseUploadDir = System.getenv()
+                .getOrDefault(ENV_UNLOCK_LICENSE_UPLOAD_DIR, DEFAULT_UNLOCK_LICENSE_UPLOAD_DIR);
+    }
+
+    /**
+     * 测试专用构造函数：直接指定允许上传目录，避免依赖环境变量与真实文件系统布局。
+     *
+     * @param sessionManager         session 管理器
+     * @param sdkService             SDK 服务
+     * @param unlockLicenseUploadDir 允许上传的解锁证书目录
+     */
+    FhUnlockLicenseTool(SessionManager sessionManager, SdkService sdkService,
+                        String unlockLicenseUploadDir) {
+        super(sessionManager);
+        this.sdkService = sdkService;
+        this.unlockLicenseUploadDir = unlockLicenseUploadDir;
     }
 
     /**
@@ -156,7 +186,9 @@ public class FhUnlockLicenseTool extends AbstractMcpTool {
         ));
         props.put(PARAM_FILE_PATH, Map.of(
                 "type", "string",
-                "description", "Local file path of license file (for upload)"
+                "description", "Local file path of license file (for upload). "
+                        + "Must be inside " + DEFAULT_UNLOCK_LICENSE_UPLOAD_DIR
+                        + " or FH_UNLOCK_LICENSE_UPLOAD_DIR."
         ));
         props.put(PARAM_FILE_KEY, Map.of(
                 "type", "string",
@@ -292,6 +324,15 @@ public class FhUnlockLicenseTool extends AbstractMcpTool {
         if (filePath == null) {
             return errorResult("Missing required parameter: file_path",
                     "Provide the local file path of the license file.");
+        }
+
+        // 路径边界校验：上传文件必须位于服务端配置的允许目录内，防止任意本地文件外传
+        Path allowedDir = Paths.get(unlockLicenseUploadDir).toAbsolutePath().normalize();
+        if (PathBoundary.resolveWithinAllowedDir(filePath, allowedDir) == null) {
+            return errorResult(
+                    "file_path must be within " + unlockLicenseUploadDir + " directory.",
+                    "Provide an absolute path under " + unlockLicenseUploadDir
+                            + " (override with " + ENV_UNLOCK_LICENSE_UPLOAD_DIR + ").");
         }
 
         Map<String, Object> confirmError = requireHumanConfirm(args, "upload_unlock_license",

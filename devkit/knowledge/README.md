@@ -110,7 +110,7 @@ audience: [agent, developer]        # 必填，目标读者：agent / developer 
 summary: "≤60 字钩子描述"           # 必填，用于 llms.txt 和 index.md（LLM 生成）
 last_updated: 2026-08-05            # 必填，最后更新日期
 complexity: intermediate            # 可选，beginner / intermediate / advanced
-sdk_version: "3.3.7"               # 可选，适用的 SDK 版本
+sdk_version: "3.4.0"               # 可选，适用的 SDK 版本
 related:                            # 可选，相关文档路径
   - architecture/control-authority.md
 ---

@@ -21,12 +21,15 @@ import com.dji.fh.feature.flightarea.controller.OfflineMapController;
 import com.dji.fh.feature.flightarea.controller.TcasController;
 import com.dji.fh.feature.flightarea.repository.FlightAreaRepository;
 import com.dji.fh.feature.flightarea.service.FlightAreaService;
+import com.dji.fh.feature.flightarea.service.JpaFlightAreaService;
 import com.dji.fh.feature.flightarea.service.OfflineMapService;
 import com.dji.fh.feature.flightarea.service.TcasService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -36,6 +39,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
  * 空域安全管理 feature 的 AutoConfiguration。
  *
  * <p>默认启用；集成商 设 {@code fh.skeleton.feature.flight-area.enabled=false} 可完全禁用。
+ *
+ * @author DJI DevKit Team
  */
 @AutoConfiguration
 @ConditionalOnProperty(name = "fh.skeleton.feature.flight-area.enabled", havingValue = "true", matchIfMissing = true)
@@ -45,10 +50,19 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @EnableJpaRepositories(basePackages = "com.dji.fh.feature.flightarea.repository")
 public class FlightAreaAutoConfiguration {
 
+    private static final Logger LOG = LoggerFactory.getLogger(FlightAreaAutoConfiguration.class);
+
+    /**
+     * 注册默认的本地数据库飞行区域服务；SDK 模式下由 SdkFlightAreaService 取代。
+     *
+     * @param repository 飞行区域 JPA 仓库
+     * @return JpaFlightAreaService 实例
+     */
     @Bean
     @ConditionalOnMissingBean
     public FlightAreaService flightAreaService(FlightAreaRepository repository) {
-        return new FlightAreaService(repository);
+        LOG.info("空域管理使用本地数据库实现（JpaFlightAreaService）");
+        return new JpaFlightAreaService(repository);
     }
 
     @Bean

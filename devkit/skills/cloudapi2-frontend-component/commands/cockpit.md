@@ -22,9 +22,10 @@ $ARGUMENTS
 2. **DOM 结构严格按** `references/cockpit.md` 第二节（不能简化，否则视频/地图错位）
 3. **CSS 包含** qiankun 微应用容器高度修复（第三节）
 4. **鉴权（必须）**：调用 `loadMap` / `initNotifyCenter` 之前先 `localStorage.setItem('x-user-token', '[JWT_TOKEN]')`，并构造 `auth = { authKeys: ['X-User-Token'], headers: function() { return { 'X-User-Token': localStorage.getItem('x-user-token') || '' } } }`，把 `auth` 传给 `FH2.initNotifyCenter(wssUrl, auth)` 与 `FH2.loadMap(serverUrl, auth)` —— FH2 内部缓存为 `_defaultAuth`，自动透传给驾驶舱 / project-app / packages request 单例，调用方无需再为单个接口配鉴权
-5. **加载顺序**：`paas.js` → `initConfig` → `initNotifyCenter(wssUrl, auth)` → `loadMap(serverUrl, auth)` → `loadCockpit`
-6. **协议一致性提醒**：HTTPS 页面必须用 `https://` + `wss://`
-7. **销毁示例**：附带 `beforeunload` 调 `destroyCockpit()` 的代码
+5. **加载顺序**：`paas.js`（带 `fh2`）→ **等待 `window.FH2` 就绪** → `initConfig` → `initNotifyCenter(wssUrl, auth)` → `loadMap(serverUrl, auth)` → `loadCockpit`
+6. **paas.js 加载方式（必须）**：解析期用 `document.write('<script src=".../paas.js" fh2><\/script>')`；若 JS 动态插入，必须 `setAttribute('fh2','')` 且当 `document.readyState !== 'loading'` 时补发 `DOMContentLoaded`。缺任一条件会「paas.js 已加载但 window.FH2 30s 超时」（详见 `references/cockpit.md` 第七节 0 / Q9）
+7. **协议一致性提醒**：HTTPS 页面必须用 `https://` + `wss://`
+8. **销毁示例**：附带 `beforeunload` 调 `destroyCockpit()` 的代码
 
 ## 不要做
 

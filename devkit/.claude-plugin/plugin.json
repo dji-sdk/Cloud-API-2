@@ -1,0 +1,16 @@
+{
+  "name": "cloudapi2",
+  "version": "1.0.0",
+  "description": "DJI Cloud API 2 集成商接入全套 AI Skill — 覆盖 SDK 核心规则、前端组件、地图前端组件（MapView）、MCP 工具路由、设备管理、SEI/OSD 遥测、地图域（飞行区/离线地图/解锁证书/地图元素）、PSDK 负载域（探照灯/喊话器/Widget/音频 STS 直传）、AI 域（AI Box/机载 AI 识别与跟踪/AI 主动告警/AI Inside 算法生命周期/AI 目标检测告警）、航线初始化（WPML/KMZ 生成与质量自检）、部署、排障诊断、知识库入库。",
+  "author": {
+    "name": "DJI Cloud API 2 Team"
+  },
+  "keywords": [
+    "dji",
+    "flighthub",
+    "cloud-api",
+    "drone",
+    "sdk",
+    "skills"
+  ]
+}

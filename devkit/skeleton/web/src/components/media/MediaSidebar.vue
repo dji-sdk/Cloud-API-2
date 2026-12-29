@@ -22,6 +22,7 @@ import type { Component } from 'vue'
 interface Props {
   activeType: MediaFilterType
   deviceSn: string
+  flightId: string
   startTime: string
   endTime: string
 }
@@ -31,6 +32,7 @@ const props = defineProps<Props>()
 const emit = defineEmits<{
   'update:activeType': [value: MediaFilterType]
   'update:deviceSn': [value: string]
+  'update:flightId': [value: string]
   'update:startTime': [value: string]
   'update:endTime': [value: string]
 }>()
@@ -74,6 +76,17 @@ const typeOptions: TypeOption[] = [
         placeholder="设备 SN（可选）"
         :value="props.deviceSn"
         @input="emit('update:deviceSn', ($event.target as HTMLInputElement).value)"
+      />
+    </div>
+
+    <div class="sidebar-section">
+      <h3 class="section-title">飞行任务</h3>
+      <input
+        class="filter-input"
+        type="text"
+        placeholder="Flight ID（可选）"
+        :value="props.flightId"
+        @input="emit('update:flightId', ($event.target as HTMLInputElement).value)"
       />
     </div>
 

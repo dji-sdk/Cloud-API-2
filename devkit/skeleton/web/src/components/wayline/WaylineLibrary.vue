@@ -23,6 +23,8 @@ import { ensureFH2Init } from '@/composables/useFH2'
 import { formatDateTime } from '@/utils/format'
 import { injectScriptUMD } from '@/utils/sdk'
 import { formatPaasResourceErrorMessage } from '@/utils/paasMessages'
+import { buildSdkAuth } from '@/utils/sdkAuth'
+import type { WaylineInfo } from '@/types/wayline'
 import WaylineConcatDialog from './WaylineConcatDialog.vue'
 import WaylineDeleteDialog from './WaylineDeleteDialog.vue'
 import WaylineImportDialog from './WaylineImportDialog.vue'
@@ -66,10 +68,38 @@ const importError = ref('')
 
 const exportError = ref('')
 
-/** 从已加载数据中提取可用机型，兼容真实接口与 Mock 两种模式。 */
-const droneTypes = computed(() => [...new Set(waylines.value.map(w => w.droneType))])
-/** 从已加载数据中提取可用负载，兼容真实接口与 Mock 两种模式。 */
-const payloadTypes = computed(() => [...new Set(waylines.value.map(w => w.payloadType))])
+/** 筛选下拉选项：value 为原始三段码（后端/SDK 只认三段码），label 为可读名称。 */
+interface ModelOption {
+  value: string
+  label: string
+}
+
+/**
+ * 从已加载数据中提取筛选选项，兼容真实接口与 Mock 两种模式。
+ * 按型号族兜底时多个三段码可能映射到同一名称，此时在 label 后附三段码以区分。
+ */
+function buildModelOptions(
+  list: WaylineInfo[],
+  keyOf: (w: WaylineInfo) => string,
+  nameOf: (w: WaylineInfo) => string,
+): ModelOption[] {
+  const nameByKey = new Map<string, string>()
+  list.forEach((w) => {
+    const key = keyOf(w)
+    if (key && !nameByKey.has(key)) {
+      nameByKey.set(key, nameOf(w) || key)
+    }
+  })
+  const nameCount = new Map<string, number>()
+  nameByKey.forEach(name => nameCount.set(name, (nameCount.get(name) ?? 0) + 1))
+  return [...nameByKey].map(([key, name]) => ({
+    value: key,
+    label: (nameCount.get(name) ?? 0) > 1 ? `${name} (${key})` : name,
+  }))
+}
+
+const droneOptions = computed(() => buildModelOptions(waylines.value, w => w.droneTypeKey, w => w.droneType))
+const payloadOptions = computed(() => buildModelOptions(waylines.value, w => w.payloadTypeKey, w => w.payloadType))
 
 
 
@@ -108,13 +138,7 @@ async function handleConcatConfirm(name: string): Promise<void> {
 
     // concatWayline 静态方法内部依赖 mount() 中初始化的 HTTP client
     // 须创建临时实例并 mount 到隐藏 DOM 触发 HTTP 初始化
-    const auth = {
-      authKeys: ['X-User-Token', ...(cfg.sdkAuthKey ? [cfg.sdkAuthKey] : [])],
-      headers: () => ({
-        'X-User-Token': localStorage.getItem('x-user-token') ?? '',
-        ...(cfg.sdkAuthKey ? { [cfg.sdkAuthKey]: cfg.sdkAuthValue } : {}),
-      }),
-    }
+    const auth = buildSdkAuth(cfg.sdkAuthKey, cfg.sdkAuthValue)
     const tempEl = document.createElement('div')
     tempEl.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden'
     document.body.appendChild(tempEl)
@@ -271,11 +295,11 @@ async function handleImportConfirm(file: File, name: string): Promise<void> {
       <div class="filter-group">
         <select v-model="filters.droneType" class="filter-select">
           <option value="">全部机型</option>
-          <option v-for="dt in droneTypes" :key="dt" :value="dt">{{ dt }}</option>
+          <option v-for="opt in droneOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
         </select>
         <select v-model="filters.payloadType" class="filter-select">
           <option value="">全部负载</option>
-          <option v-for="pt in payloadTypes" :key="pt" :value="pt">{{ pt }}</option>
+          <option v-for="opt in payloadOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
         </select>
       </div>
       <div class="filter-search">

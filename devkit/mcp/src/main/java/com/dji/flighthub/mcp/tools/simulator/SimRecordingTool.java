@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 封装 pf-device-simulator-service RecordingService + TemplateService（只读部分）。
+ * 封装设备模拟器服务 RecordingService + TemplateService（只读部分）。
  *
  * <p>list/get/list_candidates/list_templates/get_template 为 L0（只读）；
  * start/stop/promote 为 L1（无需 confirm）。promote 的响应必须提示需重启模拟器进程

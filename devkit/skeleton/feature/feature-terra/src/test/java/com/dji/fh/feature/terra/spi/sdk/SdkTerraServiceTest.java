@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.dji.fh.feature.terra.MediaUrlCache;
 import com.dji.fh.feature.terra.dto.CreatePanoramaRequest;
 import com.dji.fh.feature.terra.dto.CreateReconstructionRequest;
+import com.dji.flighthubsdk.bean.TerraModelDetailResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +45,82 @@ class SdkTerraServiceTest {
     @BeforeEach
     void setUp() {
         service = new SdkTerraService(new MediaUrlCache(), new FolderListCache());
+    }
+
+    @Test
+    void resolveDetailReconstructionType_shouldReturnOrtho2d_whenSubFileTypeIs11() {
+        // 210 环境实测：二维正射 sub_file_type=11；此前误落到默认值 mesh_3d，前端用 3D Tiles 加载失败
+        assertThat(SdkTerraService.resolveDetailReconstructionType(11)).isEqualTo("ortho_2d");
+    }
+
+    @Test
+    void resolveDetailReconstructionType_shouldReturnMesh3d_whenSubFileTypeIs12OrUnknown() {
+        assertThat(SdkTerraService.resolveDetailReconstructionType(12)).isEqualTo("mesh_3d");
+        assertThat(SdkTerraService.resolveDetailReconstructionType(999)).isEqualTo("mesh_3d");
+    }
+
+    @Test
+    void joinObjectKey_shouldInsertSingleSlash_whenPrefixHasNoTrailingSlash() {
+        assertThat(SdkTerraService.joinObjectKey("project/a/terra_b3dms", "tileset.json"))
+                .isEqualTo("project/a/terra_b3dms/tileset.json");
+    }
+
+    @Test
+    void joinObjectKey_shouldNotDuplicateSlash_whenPrefixEndsWithSlashOrSubPathStartsWithSlash() {
+        assertThat(SdkTerraService.joinObjectKey("project/a/", "/BlockR/tileset.json"))
+                .isEqualTo("project/a/BlockR/tileset.json");
+    }
+
+    @Test
+    void joinObjectKey_shouldReturnSubPath_whenPrefixEmpty() {
+        assertThat(SdkTerraService.joinObjectKey("", "tileset.json")).isEqualTo("tileset.json");
+        assertThat(SdkTerraService.joinObjectKey(null, "tileset.json")).isEqualTo("tileset.json");
+    }
+
+    @Test
+    void toSdkModelId_shouldReturnInt_whenWithinRange() {
+        assertThat(SdkTerraService.toSdkModelId(1957L)).isEqualTo(1957);
+    }
+
+    @Test
+    void toSdkModelId_shouldThrow_whenOutOfIntRange() {
+        assertThatThrownBy(() -> SdkTerraService.toSdkModelId(Integer.MAX_VALUE + 1L))
+                .isInstanceOf(SdkBridge.SdkQueryException.class);
+    }
+
+    @Test
+    void buildTileProxyUrl_shouldNotProduceDoubleSlash_whenRelativePathStartsWithSlash() {
+        TerraModelDetailResult detail = new TerraModelDetailResult();
+        detail.setId(1957L);
+        detail.setFilePrefix("project/model");
+        detail.setIndexFileKey("project/model/tileset.json");
+
+        String url = SdkTerraService.buildTileProxyUrl(detail);
+
+        // 去掉 filePrefix 后剩下 "/tileset.json"，直接拼接会得到 1957//tileset.json（代理返回 400）
+        assertThat(url).isEqualTo("/api/v1/terra/tiles/1957/tileset.json");
+    }
+
+    @Test
+    void buildTileProxyUrl_shouldKeepSubPath_whenIndexFileIsNested() {
+        TerraModelDetailResult detail = new TerraModelDetailResult();
+        detail.setId(1957L);
+        detail.setFilePrefix("project/model");
+        detail.setIndexFileKey("project/model/Production_1/tileset.json");
+
+        assertThat(SdkTerraService.buildTileProxyUrl(detail))
+                .isEqualTo("/api/v1/terra/tiles/1957/Production_1/tileset.json");
+    }
+
+    @Test
+    void buildTileProxyUrl_shouldNotAddSlash_whenFilePrefixIsEmpty() {
+        TerraModelDetailResult detail = new TerraModelDetailResult();
+        detail.setId(1957L);
+        detail.setFilePrefix("");
+        detail.setIndexFileKey("/tileset.json");
+
+        assertThat(SdkTerraService.buildTileProxyUrl(detail))
+                .isEqualTo("/api/v1/terra/tiles/1957/tileset.json");
     }
 
     @Test

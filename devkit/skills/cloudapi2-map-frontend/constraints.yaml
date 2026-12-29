@@ -1,0 +1,59 @@
+# DJI Cloud API 2 地图前端组件（MapView）接入约束规则
+#
+# 共享约束见 _shared/constraints-common.yaml（SSOT）。
+# 本文件只定义 MapView 地图组件领域特有规则。
+#
+# level: critical — 违反必导致功能失败
+# level: warning  — 违反可能导致问题但不一定立即失败
+
+# extends: _shared/constraints-common.yaml
+
+- id: mapview-resource-order
+  rule: 必须先加载 Cesium（widgets.css + Cesium.js），再加载 map-sdk/index.css + map-sdk/index.js；动态注入时须 await Cesium 加载完成后再注入 map-sdk
+  violation: window.Cesium 未就绪，MapView 初始化失败（error 6003）
+  level: critical
+
+- id: mapview-container-size
+  rule: MapView 的 container 必须存在且有显式宽高（如 position fixed + top/bottom/left/right 0）
+  violation: 地图不显示或高度为 0
+  level: critical
+
+- id: mapview-event-before-load
+  rule: 必须在调用 view.load() 之前注册 ready / error 事件监听
+  violation: 初始化阶段错误无人接收，地图空白且无日志
+  level: critical
+
+- id: mapview-auth-function
+  rule: 生产环境 api.auth.headers 必须使用函数形式，在每次请求时读取最新 token；禁止把 token 固定写死在对象字面量里
+  violation: token 刷新后地图请求仍带旧 token，接口 401
+  level: critical
+
+- id: mapview-destroy
+  rule: 切页面 / 路由 / 重建地图前必须调用 view.destroy()，销毁后必须重新 new MapView()
+  violation: Cesium 实例与 WebGL 资源泄漏，重复创建后地图异常
+  level: critical
+
+- id: mapview-not-fh2-map
+  rule: MapView（map-sdk/index.js）与 FH2.loadMap（paas.js 地图微应用）是两套不同地图实现，初始化代码不得混用；确需同页共存须先实测并标注 [需验证]
+  violation: 容器与 Cesium 实例争抢，地图互相覆盖或空白
+  level: critical
+
+- id: mapview-doodle-ws
+  rule: 使用 doodle 插件并期望元素实时刷新时，必须传 api.ws 推送中心 WebSocket 地址
+  violation: 涂鸦元素不实时更新，只显示首次加载数据
+  level: warning
+
+- id: mapview-flight-area-sync
+  rule: 地图组件只负责飞行区绘制与图层显示；保存后必须另行下发到设备（sync）才会生效
+  violation: 用户以为飞行区已生效，设备端仍按旧飞行区作业
+  level: critical
+
+- id: mapview-plugin-opt-in
+  rule: 只装配实际需要的插件；不需要的插件不要传，传 true 使用默认配置，或传配置对象
+  violation: 加载无用能力，增加资源与初始化耗时
+  level: warning
+
+- id: mapview-no-file-protocol
+  rule: 页面必须通过 HTTP/HTTPS 访问；Cesium WASM / 静态资源在 file:// 下不可用
+  violation: 资源全部加载失败，地图空白
+  level: warning

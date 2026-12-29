@@ -135,7 +135,7 @@ class MockFlightTaskQueryServiceTest {
             assertThat(dto.name()).isNotBlank();
             assertThat(dto.sn()).isNotBlank();
             assertThat(dto.status()).isIn("SUCCESS", "FAILED", "CANCELLED", "EXECUTING", "PAUSED",
-                    "CREATED", "PREPARING", "QUEUED");
+                    "SUSPENDED", "CREATED", "PREPARING", "QUEUED");
             assertThat(dto.taskType()).isIn(1, 2, 3, 4, 5, 6);
             assertThat(dto.waylineUuid()).isNotBlank();
             assertThat(dto.createdAt()).isGreaterThan(0);

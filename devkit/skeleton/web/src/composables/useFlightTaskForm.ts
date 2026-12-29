@@ -52,28 +52,29 @@ const DEFAULT_FORM: FlightTaskFormData = {
  *
  * - 定时任务（once/repeat）begin_at 须不早于当前时间 2 分钟
  * - repeat 策略 end_at 必填且须大于 begin_at（平台分钟粒度扫描，给最小保守窗口）
- * - once 策略无需 end_at（平台按 begin_at + wayline_duration 自动计算）
+ * - once 策略用户无需填写 end_at，提交时由 buildRequest 自动置为 begin_at（见该处注释）
  */
 const MIN_BEGIN_AT_LEAD_SECONDS = 120
 
+/** PaaS 创建协议的立即任务类型。 */
+const PAAS_TASK_TYPE_IMMEDIATE = 1
+
+/** PaaS 创建协议的条件任务类型（平台落库为单次定时，可带时间窗口）。 */
+const PAAS_TASK_TYPE_TIMED = 2
+
 /**
- * 将 strategy 映射为平台的 task_type。
+ * 将 strategy 映射为 PaaS 协议的 task_type。
  *
- * 对齐 es-task-management 的 `TaskType` 枚举（`app/model/po/task.go`）：
- * 1=ImmediateTask、2=RepeatedTask（重复规则父任务）、3=SingleTimedTask、
- * 5=ContinuousTask（连续执行虚拟任务）。
+ * PaaS 创建接口只接受 1=立即 / 2=条件任务（es-task-management `isValidPaasTaskType`，
+ * HYAPP-198438），与平台内部 SaaS 枚举（3=单次定时、5=连续执行）不同；
+ * 发送 3 / 5 会被直接拒绝为 `200101 param is invalid`。
  *
- * 三者必须区分：`TimedTaskTypes = {3, 4}`，2 与 5 在平台侧是被展开/改写的
- * 虚拟类型（创建时由平台的 `AddRepeatedTask` 分发处理），并非常规定时任务。
+ * 重复定时 / 连续执行在 PaaS 协议下无法表达，表单已置灰（见 `@/utils/taskCapability`），
+ * 只有编辑历史任务时才会带着这两种策略提交；平台编辑接口统一按单次定时处理，
+ * 因此同样映射为 2。
  */
 function mapTaskType(strategy: FlightTaskFormData['strategy']): number {
-  switch (strategy) {
-    case 'immediate': return 1
-    case 'repeat': return 2
-    case 'once': return 3
-    case 'continuous': return 5
-    default: return 1
-  }
+  return strategy === 'immediate' ? PAAS_TASK_TYPE_IMMEDIATE : PAAS_TASK_TYPE_TIMED
 }
 
 /**
@@ -81,8 +82,8 @@ function mapTaskType(strategy: FlightTaskFormData['strategy']): number {
  *
  * 平台侧语义（es-task-management `TaskType` 枚举 + `getContinuousPeriodsFromTask`）：
  * - 1 即时任务（连续执行也被平台记为 1，以是否携带 min_battery_capacity 区分）
- * - 2 重复定时任务（父任务，返回的是重复规则本身）
- * - 3 单次定时任务
+ * - 2 PaaS 条件任务（平台落库为单次定时并按 2 回显），回填为单次定时
+ * - 3 单次定时任务（兼容未做 PaaS 回显翻译的平台版本）
  * - 5 连续执行（平台在 ExtendedEndAt 非空时把 task_type 改写为 5）
  * - 4 重复定时子任务 / 6 连续执行子任务：详情接口对子任务返回父任务的规则，
  *   故子任务 type 只会出现在列表场景，此处保持即时以避免误解
@@ -261,9 +262,14 @@ export function useFlightTaskForm() {
       req.resumable_status = form.resumableEnabled ? 1 : 0
     }
 
-    // once（单次定时）：task_type=3，仅需 begin_at；end_at 由平台按 begin_at + wayline_duration 计算
+    // once（单次定时）：PaaS task_type=2。
+    // 必须同时下发 end_at 且等于 begin_at：平台把 task_type=2 的 end_at 直接映射为
+    // latest_begin_at，缺省时落库为零值（0001-01-01），cron 进入准备窗口（begin_at 前约 1 小时）
+    // 即判定「task expired」(219004) 并置为启动失败。end_at == begin_at 时窗口退化为单点，
+    // 平台仍按普通定时任务下发（ExecuteTime = begin_at），冲突校验也按航线时长推算结束时间。
     if (form.strategy === 'once' && form.beginAt) {
       req.begin_at = form.beginAt
+      req.end_at = form.beginAt
     }
 
     // repeat（重复定时）：begin_at 必填；end_at 仅在用户实际改动过时回传
@@ -278,7 +284,7 @@ export function useFlightTaskForm() {
       }
     }
 
-    // continuous（连续执行）：task_type=5，附加电量阈值和时段配置
+    // continuous（连续执行）：PaaS 无对应类型（task_type 仍为 2），电量阈值与时段配置仅在编辑历史任务时回传
     if (form.strategy === 'continuous') {
       if (form.minBatteryCapacity !== null) {
         req.min_battery_capacity = form.minBatteryCapacity

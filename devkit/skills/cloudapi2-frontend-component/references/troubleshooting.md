@@ -21,7 +21,7 @@
 | **6000** | `PARSE_ERROR` | `WaylineEditor` / `FlyDataReplay`：航线 KMZ 数据解析失败（格式异常）。**`WaylineView` 的 `6000` 是「航线 KMZ 下载失败」** | 解析失败是数据问题，联系平台侧排查；`WaylineView` 的下载失败先查网络面板的请求地址与状态码 |
 | **6001** | `WASM_LOAD_ERROR` | **仅 `WaylineEditor`**：WASM 模块加载失败。**`WaylineView` 的 `6001` 是「航线 KMZ 解析失败」** | 检查 frontHost 是否能访问到 WASM 静态资源；CORS / MIME 是否正确 |
 | **6002** | `MAP_INIT_ERROR` | `WaylineEditor` / `FlyDataReplay`：地图初始化失败：`Cesium.js` 未加载 / 未在 SDK 前同步加载 / 未调 `loadMap()` / `map.container` 找不到。**`WaylineView` 的 `6002` 是「WASM 运行时依赖加载失败」** | 检查 Cesium 是否**同步**加载且早于 SDK、`map.env.cesiumBaseUrl` 是否可达、WebGL 是否可用；渲染前必须 `await loadMap()`（`WaylineEditor` 漏调时只派发 6002 后静默返回，`FlyDataReplay` 的 `mount()` 会直接抛错） |
-| **6003** | `MAP_INIT_ERROR` | **仅 `WaylineView`**：地图初始化失败（内部 Cesium 实例创建异常）。`WaylineEditor` / `FlyDataReplay` 地图初始化失败统一报 `6002` | 检查 Cesium 是否同步加载、`map.env.cesiumBaseUrl` 是否可达、WebGL 是否可用 |
+| **6003** | `MAP_INIT_ERROR` | **本 Skill 内仅 `WaylineView`**：地图初始化失败（内部 Cesium 实例创建异常）。`WaylineEditor` / `FlyDataReplay` 地图初始化失败统一报 `6002`；独立地图组件 `MapView` 的 6003 见 `cloudapi2-map-frontend` | 检查 Cesium 是否同步加载、`map.env.cesiumBaseUrl` 是否可达、WebGL 是否可用 |
 | **7000** | `UPLOAD_ERROR` | **仅 `WaylineEditor`**：OSS 上传失败 | 检查 OSS 配置 / 网络 / 文件大小 |
 
 通用错误处理模板：
@@ -43,7 +43,7 @@ editor.on('error', handleSdkError)
 player.on('error', handleSdkError)
 ```
 
-## 二、常见跨域 / Mixed Content 问题
+## 二、常见集成问题（跨域 / Mixed Content / 交互）
 
 ### Q：浏览器报 "Mixed Content: ... was loaded over HTTPS, but requested an insecure resource"
 
@@ -73,6 +73,31 @@ player.on('error', handleSdkError)
 **根因**：私有化部署没把 demo 目录放到前端服务上，或路径前缀错。
 
 **修复**：浏览器直接访问 `<frontHost>/paasjs-demo/wayline-edit-sdk/index.js` 能下载即正确。也可以用 Whistle 把这个路径代理到本地（见 3.5）。
+
+### Q：新建航线正常，但编辑航线 / 点地图设置起飞点没反应，Console 也没有报错
+
+**根因**：航线编辑器的全屏覆盖层被开启了鼠标事件，盖在 Cesium canvas 上方吃掉了点击。最常见是手写了一条 `#wayline-app-container > #uranus-wayline-app { pointer-events: auto; }`。
+
+`pointer-events` 是可继承属性。官方 demo 只在 `#wayline-app-container` 上设 `pointer-events: none`，内层 `#uranus-wayline-app` 及后代自动继承 `none` → 整层穿透，地图能收到点击；SDK 只对自己的工具栏（官方 `wayline-edit-sdk/index.css` 中的 `.map-action-container` / `.map-switch` 等，类名随版本可能变化）单独开 `pointer-events: initial`。一旦给内层补 `auto`，整层就变成事件黑洞。
+
+**修复**：
+
+```css
+/* 正确：容器整层穿透，内层不要再开 auto */
+.project-details .right-micro-app #wayline-app-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 删除这条（以及任何给内层/覆盖层后代开 auto 的规则） */
+/* #wayline-app-container > #uranus-wayline-app { pointer-events: auto; } */
+```
+
+**识别特征**：`create()` 是对话框流程，不依赖地图点击，所以新建正常；`render('edit')` / 点地图打点依赖 Cesium 接收鼠标事件，所以失效。这类问题**不会**抛 `5001 / 6000` 等错误码。
 
 ## 三、Whistle 本地代理调试
 
@@ -352,6 +377,15 @@ playerTrack.device_warning: true
 
 ## 六、其他常见问题
 
+### Q：控制台显示「paas.js 已加载」，但 `window.FH2` 30 秒超时（驾驶舱 / 设备小窗起不来）
+
+**根因**：paas.js 加载成功 ≠ FH2 就绪。paas.js 只是 loader，真正的 `paas-core.js` 由它监听 `DOMContentLoaded` 后注入。两个必查点：
+
+1. **动态插入的 `<script src=".../paas.js">` 是否带 `fh2` 属性** —— 缺失会导致 paas.js 反推出的 base 路径为空，`paas-core.*.js` / `Cesium-*` / `paas.css` 按当前页面 origin 请求，全部 404。
+2. **插入时机是否晚于 `DOMContentLoaded`** —— 晚于则监听器永不执行，`paas-core.js` 不被注入，`window.FH2` 永远不出现。
+
+**修复**：解析期用 `document.write('<script src=".../paas.js" fh2><\/script>')`；或动态插入时 `s.setAttribute('fh2','')`，并在 `onload` 后判断 `document.readyState !== 'loading'` 时 `document.dispatchEvent(new Event('DOMContentLoaded'))`。详见 `cockpit.md` 第七节「0. 先正确加载 paas.js」与 Q9。
+
 ### Q：驾驶舱黑屏 / 闪退（三大必查项）
 
 | 症状 | 根因 | 修复 |
@@ -360,7 +394,7 @@ playerTrack.device_warning: true
 | 黑屏（框架加载但内容空白） | `x-user-token` 不是合法 JWT（如裸字符串 `'paas_test'`），微应用内部 API 鉴权全部失败 | 使用合法 JWT token |
 | 闪退（点击后页面被跳转走） | `loadCockpit` 触发 qiankun 微应用执行 `window.location` 全页面导航 | 在 `loadCockpit` 前安装 `beforeunload` 事件守卫，`cockpit:mounted` 后移除（详见 `cockpit.md` Q6） |
 
-> 完整驾驶舱排错指引见 `cockpit.md` 常见问题（Q1–Q8）。
+> 完整驾驶舱排错指引见 `cockpit.md` 常见问题（Q1–Q9）。
 
 ### Q：地图不显示 / 黑屏
 1. 容器 ID 是否正确（特别是驾驶舱的 `#map-app-global`）

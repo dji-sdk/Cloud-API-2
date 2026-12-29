@@ -158,7 +158,15 @@ export default defineConfig({
   server: {
     proxy: {
       // 后端 context-path=/pf-devkit/ai-plugin/skeleton，api 与 mock 共享前缀，单条代理即可
-      '/pf-devkit/ai-plugin/skeleton': { target: 'http://localhost:8080', changeOrigin: true },
+      '/pf-devkit/ai-plugin/skeleton': { target: 'http://localhost:8080', changeOrigin: true, ws: true },
+      // fov-demo 独立子应用：通过 5173 同源访问，保证 localStorage 登录态共享
+      '/fov-demo': { target: 'http://127.0.0.1:5174', changeOrigin: true, ws: true },
+      '/oryx': {
+        target: 'http://127.0.0.1:12022',
+        changeOrigin: true,
+        ws: true,
+        rewrite: (path) => path.replace(/^\/oryx/, ''),
+      },
     },
   },
   test: {

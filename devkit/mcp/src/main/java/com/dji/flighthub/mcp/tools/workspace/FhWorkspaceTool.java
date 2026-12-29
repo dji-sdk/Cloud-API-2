@@ -18,6 +18,7 @@ package com.dji.flighthub.mcp.tools.workspace;
 
 import com.dji.flighthub.mcp.sdk.SdkCallbackBridge;
 import com.dji.flighthub.mcp.sdk.SdkService;
+import com.dji.flighthub.mcp.security.PathBoundary;
 import com.dji.flighthub.mcp.security.SecurityLevel;
 import com.dji.flighthub.mcp.session.SessionContext;
 import com.dji.flighthub.mcp.session.SessionManager;
@@ -50,7 +51,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -200,12 +200,11 @@ public class FhWorkspaceTool extends AbstractMcpTool {
     /**
      * 允许上传的 KMZ 目录默认值。
      *
-     * <p>取 {@code /tmp}：KMZ 通常由客户端侧 skill 现场生成到临时目录，
-     * 而 MCP 默认以 stdio 传输运行在客户端同一台机器上，可直接读取该文件。
-     * 容器化部署（文件在容器外不可见）应通过 {@code FH_WAYLINE_UPLOAD_DIR}
-     * 指向挂载目录，否则本地路径上传会因路径不在允许目录内被拒绝。
+     * <p>使用应用私有目录（而非世界可写的 {@code /tmp}），避免宿主机上任意用户
+     * 放置的文件被当作航线文件读取上传。本地 stdio 场景可通过 {@code FH_WAYLINE_UPLOAD_DIR}
+     * 显式指向约定目录。
      */
-    private static final String DEFAULT_WAYLINE_UPLOAD_DIR = "/tmp";
+    private static final String DEFAULT_WAYLINE_UPLOAD_DIR = "/var/lib/flighthub/wayline-upload";
 
     /** 允许上传的 KMZ 目录（构造时从环境变量读取，运行期间不变） */
     private final String waylineUploadDir;
@@ -325,8 +324,9 @@ public class FhWorkspaceTool extends AbstractMcpTool {
                 "type", "string",
                 "description", "One wayline KMZ file (required for submit unless file_paths is given). "
                         + "Two forms are accepted: (1) an absolute local path starting with '/' "
-                        + "(e.g. /tmp/wayline-ab12cd34.kmz), which is uploaded via importKmz — the path "
-                        + "must be inside " + DEFAULT_WAYLINE_UPLOAD_DIR + " or FH_WAYLINE_UPLOAD_DIR; "
+                        + "(e.g. " + DEFAULT_WAYLINE_UPLOAD_DIR + "/wayline-ab12cd34.kmz), which is uploaded "
+                        + "via importKmz — the path must be inside " + DEFAULT_WAYLINE_UPLOAD_DIR
+                        + " or FH_WAYLINE_UPLOAD_DIR; "
                         + "(2) an object-storage key for an already-uploaded KMZ "
                         + "(e.g. waylines/abc.kmz), which is submitted as-is."
         ));
@@ -656,10 +656,14 @@ public class FhWorkspaceTool extends AbstractMcpTool {
     private String validateLocalPaths(List<String> fileRefs) {
         Path allowedDir = Paths.get(waylineUploadDir).toAbsolutePath().normalize();
         for (String fileRef : fileRefs) {
-            if (!isLocalFilePath(fileRef)) {
+            if (isLocalFilePath(fileRef)) {
+                if (PathBoundary.resolveWithinAllowedDir(fileRef, allowedDir) == null) {
+                    return "file_path must be within " + waylineUploadDir + " directory: " + fileRef;
+                }
                 continue;
             }
-            if (!isWithinAllowedDir(fileRef, allowedDir)) {
+            // 相对路径形状（如 ../../tmp/x）不是合法对象 key，也不是允许目录内的绝对路径，直接拒绝
+            if (isRelativePathShape(fileRef)) {
                 return "file_path must be within " + waylineUploadDir + " directory: " + fileRef;
             }
         }
@@ -667,39 +671,28 @@ public class FhWorkspaceTool extends AbstractMcpTool {
     }
 
     /**
-     * 判断本地路径是否落在允许目录内。
+     * 判断非绝对路径引用是否带有相对路径形状（{@code ..} 或 {@code .} 前缀）。
      *
-     * <p>路径规范化校验：防止路径穿越（{@code ../../etc/passwd}）与符号链接逃逸。
-     * {@link Path#toRealPath()} 会解析符号链接，比 {@code normalize()} 更严格；文件尚不存在时
-     * 回退到词法归一。macOS 下 {@code /tmp} 是指向 {@code /private/tmp} 的符号链接，
-     * 故允许目录本身也按真实路径再比一次。
+     * <p>对象存储 key（如 {@code waylines/a.kmz}）不包含路径穿越段；出现 {@code ..}
+     * 段或相对前缀说明调用方在尝试绕过绝对路径边界校验。
      *
-     * @param filePath   原始文件路径
-     * @param allowedDir 允许上传的目录（已归一化的绝对路径）
-     * @return 在允许目录内返回 true
+     * @param fileRef 文件引用
+     * @return 具有相对路径形状返回 true
      */
-    private boolean isWithinAllowedDir(String filePath, Path allowedDir) {
-        Path resolved = resolveRealOrNormalized(filePath);
-        if (resolved.startsWith(allowedDir)) {
+    private boolean isRelativePathShape(String fileRef) {
+        if (fileRef == null || fileRef.isBlank()) {
+            return false;
+        }
+        String normalized = fileRef.replace('\\', '/');
+        if (normalized.startsWith("./") || normalized.startsWith("../")) {
             return true;
         }
-        Path realAllowedDir = resolveRealOrNormalized(allowedDir.toString());
-        return !realAllowedDir.equals(allowedDir) && resolved.startsWith(realAllowedDir);
-    }
-
-    /**
-     * 解析为真实路径，无法解析（文件不存在）时回退到词法归一后的绝对路径。
-     *
-     * @param path 待解析路径
-     * @return 真实路径或归一化绝对路径
-     */
-    private Path resolveRealOrNormalized(String path) {
-        Path raw = Paths.get(path);
-        try {
-            return raw.toRealPath();
-        } catch (IOException e) {
-            return raw.toAbsolutePath().normalize();
+        for (String segment : normalized.split("/")) {
+            if ("..".equals(segment)) {
+                return true;
+            }
         }
+        return false;
     }
 
     /**
